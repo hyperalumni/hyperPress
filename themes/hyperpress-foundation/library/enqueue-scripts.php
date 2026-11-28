@@ -52,8 +52,8 @@ function hyperpress_asset_path( $filename, string $manifest_dir = '' ): string {
 
 $foundation_version     = '6.9.0';
 $font_awesome_version   = '7.3.1';
-$jquery_version         = '3.8.0';
-$jquery_migrate_version = '3.6.0';
+$jquery_version         = '4.1.0';
+$jquery_migrate_version = '4.0.2';
 $cdn_base               = 'https://cdnjs.cloudflare.com/ajax/libs/';
 $google_fonts_base      = 'https://fonts.googleapis.com/css2?';
 
@@ -90,9 +90,12 @@ function hyperpress_cdn_integrity(): array {
 		'jquery'         => array(
 			'3.7.1' => array( 'jquery.min.js' => 'sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g==' ),
 			'3.8.0' => array( 'jquery.min.js' => 'sha512-Vj+43uBV94+GKe8IqFvfT2x/Vd2O0yvHHQYZ+ytfZi4vKhFv/t8kbcNHyFB+wOe0dL2Ka789NQQGINeVsFqlLw==' ),
+			'4.0.0' => array( 'jquery.min.js' => 'sha512-8LENNbXmzI/Gbj+OwXmqR6V4QaUAw0/porPzy1+dQoJqC0JPHedWoe0DDOTL2uHA5XXJyIsPtiMHH86pVlay6A==' ),
+			'4.1.0' => array( 'jquery.min.js' => 'sha512-LAwtVcZXPhBWVFQr9JK27ozsjKIZWJ6Y811gxInOV82L55pvK12upCcTye8dhlVJ5iIllnd4LO0zq9Ue80vxbQ==' ),
 		),
 		'jquery-migrate' => array(
 			'3.6.0' => array( 'jquery-migrate.min.js' => 'sha512-85Bbg32a7HJvvMRk6u3alDbnbN6OmCBzjpUHTTLltd4dVtTMGod9HsvjqHZHwqEZGcRHmb1bGn8f1WcUoIBPBw==' ),
+			'4.0.2' => array( 'jquery-migrate.min.js' => 'sha512-uOxEQArH5KsutsjkomKx93ii6l8wgvikljvFmiROZm1mb0PMu2uerhsVe+n6Atpd7LMVV8dFbphSD1Azjr/tIw==' ),
 		),
 		'font-awesome'   => array(
 			'7.3.1' => array(
