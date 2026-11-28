@@ -321,8 +321,8 @@ catalogs:
       specifier: 12.0.0
       version: 12.0.0
     jquery:
-      specifier: 4.0.0
-      version: 4.0.0
+      specifier: 4.1.0
+      version: 4.1.0
     js-yaml:
       specifier: 5.5.0
       version: 5.5.0
@@ -430,13 +430,13 @@ importers:
     dependencies:
       foundation-sites:
         specifier: catalog:foundation
-        version: 6.9.0(jquery@4.0.0)(motion-ui@2.0.8)(what-input@6.0.2)
+        version: 6.9.0(jquery@4.1.0)(motion-ui@2.0.8)(what-input@6.0.2)
       jquery:
         specifier: catalog:foundation
-        version: 4.0.0
+        version: 4.1.0
       motion-ui:
         specifier: catalog:foundation
-        version: 2.0.8(jquery@4.0.0)
+        version: 2.0.8(jquery@4.1.0)
       what-input:
         specifier: catalog:foundation
         version: 6.0.2
@@ -4749,8 +4749,8 @@ packages:
     engines: {node: ^14.13.1 || >=16.0.0}
     hasBin: true
 
-  jquery@4.0.0:
-    resolution: {integrity: sha512-TXCHVR3Lb6TZdtw1l3RTLf8RBWVGexdxL6AC8/e0xZKEpBflBsjh9/8LXw+dkNFuOyW9B7iB3O1sP7hS0Kiacg==}
+  jquery@4.1.0:
+    resolution: {integrity: sha512-tnN2N83S+xD3yhmdBP4nnJ1XOO0Fl586rG23FA5h/JAe8XN3W9a1zGwDMltBptn+UpcqEKicnO61+jQ0EiF2fw==}
 
   js-tokens@10.0.0:
     resolution: {integrity: sha512-lM/UBzQmfJRo9ABXbPWemivdCW8V2G8FHaHdypQaIy523snUjog0W71ayWXTjiR+ixeMyVHN2XcpnTd/liPg/Q==}
@@ -10764,10 +10764,10 @@ snapshots:
 
   fork-stream@0.0.4: {}
 
-  foundation-sites@6.9.0(jquery@4.0.0)(motion-ui@2.0.8)(what-input@6.0.2):
+  foundation-sites@6.9.0(jquery@4.1.0)(motion-ui@2.0.8)(what-input@6.0.2):
     dependencies:
-      jquery: 4.0.0
-      motion-ui: 2.0.8(jquery@4.0.0)
+      jquery: 4.1.0
+      motion-ui: 2.0.8(jquery@4.1.0)
       what-input: 6.0.2
 
   fraction.js@5.3.4: {}
@@ -11577,7 +11577,7 @@ snapshots:
       bin-build: 3.0.0
       bin-wrapper: 4.1.0
 
-  jquery@4.0.0: {}
+  jquery@4.1.0: {}
 
   js-tokens@10.0.0: {}
 
@@ -11929,9 +11929,9 @@ snapshots:
 
   modify-filename@2.0.0: {}
 
-  motion-ui@2.0.8(jquery@4.0.0):
+  motion-ui@2.0.8(jquery@4.1.0):
     dependencies:
-      jquery: 4.0.0
+      jquery: 4.1.0
       sass-embedded: 1.108.2
 
   mozjpeg@8.0.0:
