@@ -316,3 +316,5 @@ vendor/
 .superpowers/
 
 .nx/
+
+/migrations.json
