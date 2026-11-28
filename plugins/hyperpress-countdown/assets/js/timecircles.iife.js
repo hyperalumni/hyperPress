@@ -295,16 +295,16 @@ var TimeCircles = (function(exports, jquery) {
 				if (!this.config.time[key].show) continue;
 				var textElement = (0, jquery.default)("<div>");
 				textElement.addClass("textDiv_" + key);
-				textElement.css("top", Math.round(.35 * this.data.attributes.item_size));
-				textElement.css("left", Math.round(i++ * this.data.attributes.item_size));
-				textElement.css("width", this.data.attributes.item_size);
+				textElement.css("top", Math.round(.35 * this.data.attributes.item_size) + "px");
+				textElement.css("left", Math.round(i++ * this.data.attributes.item_size) + "px");
+				textElement.css("width", this.data.attributes.item_size + "px");
 				textElement.appendTo(this.container);
 				var headerElement = (0, jquery.default)("<h4>");
 				headerElement.text(this.config.time[key].text);
-				headerElement.css("font-size", Math.round(this.config.text_size * this.data.attributes.item_size));
+				headerElement.css("font-size", Math.round(this.config.text_size * this.data.attributes.item_size) + "px");
 				headerElement.appendTo(textElement);
 				var numberElement = (0, jquery.default)("<span>");
-				numberElement.css("font-size", Math.round(this.config.number_size * this.data.attributes.item_size));
+				numberElement.css("font-size", Math.round(this.config.number_size * this.data.attributes.item_size) + "px");
 				numberElement.appendTo(textElement);
 				this.data.text_elements[key] = numberElement;
 			}
