@@ -40,11 +40,11 @@ NextGEN Gallery serves JPEG originals and thumbnails. Serve AVIF to browsers tha
 ### Converter (`plugins/hyperpress-media/src/NextGen/`)
 
 - A converter writes `<full file name>.avif` next to each source file (append, not replace, so `101_4975.JPG` becomes `101_4975.JPG.avif`). It uses GD `imageavif()`, the same capability the existing `ImageEditor/AvifViaGd.php` relies on. Quality and speed are filterable, and their defaults come from a tuning step at the start of the build (see Verification), not from a number chosen up front.
-- A sidecar is fresh when it exists and its modification time is at least that of the source. The converter skips fresh sidecars, writes to a temporary file and renames it, and never leaves a partial file.
+- A sidecar is fresh when it exists and its modification time equals the source's (see the decisions below). The converter skips fresh sidecars, writes to a temporary file and renames it, and never leaves a partial file. Size guard: if the encoded AVIF is not smaller than its source file it is discarded and no sidecar is written, so the site never serves a bigger file.
 - Targets: the original and the thumbnail of each image, plus whatever file `previewurl` resolves to for album previews.
 - New images: hook NextGEN's upload and thumbnail-generation actions. The exact hook names are to be confirmed from the 4.6.2 source once it is installed locally.
 - Deletion: when NextGEN deletes an image, remove its sidecars (hook to be confirmed); the CLI `--prune` covers any leftovers.
-- Backfill: a WP-CLI command, for example `wp hyperpress-media nextgen-avif`, with `--gallery`, `--limit`, `--dry-run` and `--prune`. It is idempotent and resumable (fresh sidecars are skipped), so it can run in batches under `nice` in tmux or screen. Estimated at a few hours for hyperonline, not measured.
+- Backfill: a WP-CLI command, for example `wp hyperpress-media nextgen-avif`, with `--gallery`, `--limit`, `--dry-run`, `--prune` and `--force` (re-encode even fresh sidecars, for example after changing the quality). It is idempotent and resumable (fresh sidecars are skipped), so it can run in batches under `nice` in tmux or screen. Estimated at a few hours for hyperonline, not measured.
 
 ### Lookup helper
 
