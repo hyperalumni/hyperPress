@@ -54,8 +54,9 @@ final class AvifSidecars {
 		if ( ! self::is_supported( $source ) || ! is_file( $source ) || ! is_readable( $source ) ) {
 			return self::STATUS_SKIPPED;
 		}
-		$size = filesize( $source );
-		if ( ! $size ) {
+		$size  = filesize( $source );
+		$mtime = filemtime( $source );
+		if ( ! $size || false === $mtime ) {
 			return self::STATUS_SKIPPED;
 		}
 		if ( ! $force && self::is_fresh( $source ) ) {
@@ -96,6 +97,12 @@ final class AvifSidecars {
 				return self::STATUS_FAILED;
 			}
 
+			// A source replaced while it was encoded would get a falsely fresh sidecar of the old pixels.
+			if ( ! is_file( $source ) || filemtime( $source ) !== $mtime || filesize( $source ) !== $size ) {
+				self::discard( $temp );
+				return self::STATUS_FAILED;
+			}
+
 			if ( filesize( $temp ) >= $size ) {
 				self::discard( $temp );
 				if ( $force ) {
@@ -105,22 +112,17 @@ final class AvifSidecars {
 				return self::STATUS_LARGER;
 			}
 
-			$mtime = filemtime( $source );
-			if ( false === $mtime || ! rename( $temp, $sidecar ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- atomic replace of a file beside the source.
-				self::discard( $temp );
-				return self::STATUS_FAILED;
-			}
-
+			// Mtime, mode and owner go on the temp file, so the sidecar is fresh the moment it appears.
 			$mode = fileperms( $source );
 			if ( false !== $mode ) {
-				chmod( $sidecar, $mode & 0777 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- the sidecar takes the mode of its source.
+				chmod( $temp, $mode & 0777 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- the sidecar takes the mode of its source.
 			}
 			$owner = fileowner( $source );
 			if ( false !== $owner ) {
-				@chown( $sidecar, $owner ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_chown -- failure is expected when not root.
+				@chown( $temp, $owner ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_chown -- failure is expected when not root.
 			}
-			if ( ! touch( $sidecar, $mtime ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- the mtime is the freshness marker.
-				self::discard( $sidecar );
+			if ( ! touch( $temp, $mtime ) || ! rename( $temp, $sidecar ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch, WordPress.WP.AlternativeFunctions.rename_rename -- the mtime is the freshness marker; the rename replaces atomically.
+				self::discard( $temp );
 				return self::STATUS_FAILED;
 			}
 

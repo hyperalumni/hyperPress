@@ -209,6 +209,44 @@ final class AvifSidecarsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'photo.jpg' ), $this->names() );
 	}
 
+	public function test_a_source_replaced_while_encoding_gets_no_sidecar_and_no_temp_file(): void {
+		$source = $this->source( 'photo.jpg', 1000 );
+		touch( $source, 1700000000 );
+		$replacing = function ( string $src, string $dest ): bool {
+			++$this->calls;
+			file_put_contents( $dest, str_repeat( 'a', 100 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- test fixture.
+			file_put_contents( $src, str_repeat( 'y', 1200 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- test fixture.
+			touch( $src, 1700000500 );
+			return true;
+		};
+
+		$status = AvifSidecars::convert( $source, $replacing );
+
+		$this->assertSame( AvifSidecars::STATUS_FAILED, $status );
+		$this->assertSame( 1, $this->calls );
+		$this->assertSame( array( 'photo.jpg' ), $this->names() );
+		$this->assertFalse( AvifSidecars::is_fresh( $source ) );
+	}
+
+	public function test_the_sidecar_is_fresh_the_moment_it_is_in_place(): void {
+		$source = $this->source();
+		touch( $source, 1700000000 );
+		$seen = null;
+		$spy  = function ( string $src, string $dest ) use ( &$seen ): bool {
+			file_put_contents( $dest, str_repeat( 'a', 100 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- test fixture.
+			$seen = $dest;
+			return true;
+		};
+
+		AvifSidecars::convert( $source, $spy );
+
+		clearstatcache();
+		$this->assertNotNull( $seen );
+		$this->assertFileDoesNotExist( $seen, 'The temp file was renamed away.' );
+		$this->assertSame( filemtime( $source ), filemtime( $source . '.avif' ) );
+		$this->assertSame( fileperms( $source ) & 0777, fileperms( $source . '.avif' ) & 0777 );
+	}
+
 	public function test_the_encoder_filter_supplies_the_encoder_when_none_is_passed(): void {
 		$source = $this->source();
 		add_filter(

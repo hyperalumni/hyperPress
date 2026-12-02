@@ -55,6 +55,16 @@ final class AvifEncoder {
 			return false;
 		}
 
+		if ( ! in_array( $info[2], array( IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP ), true ) ) {
+			return false;
+		}
+
+		// Read before decoding: a rotation or flip needs a second copy of the bitmap.
+		$orientation = IMAGETYPE_JPEG === $info[2] ? self::orientation( $source ) : 1;
+		if ( ! self::fits_in_memory( (int) $info[0], (int) $info[1], $orientation > 1, self::memory_limit(), memory_get_usage() ) ) {
+			return false;
+		}
+
 		switch ( $info[2] ) {
 			case IMAGETYPE_JPEG:
 				$image = imagecreatefromjpeg( $source );
@@ -76,7 +86,7 @@ final class AvifEncoder {
 			imagepalettetotruecolor( $image );
 		}
 		if ( IMAGETYPE_JPEG === $info[2] ) {
-			$image = self::orient( $image, $source );
+			$image = self::orient( $image, $orientation );
 		}
 		imagealphablending( $image, false );
 		imagesavealpha( $image, true );
@@ -91,21 +101,31 @@ final class AvifEncoder {
 	}
 
 	/**
-	 * Turns the pixels the way the EXIF Orientation says, so they match what browsers display.
+	 * The EXIF Orientation (1-8) of a JPEG; 1 when there is none or it cannot be read.
 	 *
-	 * @param \GdImage $image  Decoded JPEG.
-	 * @param string   $source Path of the JPEG.
+	 * @param string $source Path of the JPEG.
 	 */
-	private static function orient( \GdImage $image, string $source ): \GdImage {
+	private static function orientation( string $source ): int {
 		if ( ! function_exists( 'exif_read_data' ) ) {
-			return $image;
+			return 1;
 		}
 		$exif = exif_read_data( $source );
 		if ( ! is_array( $exif ) || empty( $exif['Orientation'] ) ) {
-			return $image;
+			return 1;
 		}
+		$orientation = (int) $exif['Orientation'];
 
-		switch ( (int) $exif['Orientation'] ) {
+		return $orientation >= 1 && $orientation <= 8 ? $orientation : 1;
+	}
+
+	/**
+	 * Turns the pixels the way the EXIF Orientation says, so they match what browsers display.
+	 *
+	 * @param \GdImage $image       Decoded JPEG.
+	 * @param int      $orientation EXIF Orientation, 1-8.
+	 */
+	private static function orient( \GdImage $image, int $orientation ): \GdImage {
+		switch ( $orientation ) {
 			case 2:
 				imageflip( $image, IMG_FLIP_HORIZONTAL );
 				return $image;
@@ -125,6 +145,55 @@ final class AvifEncoder {
 			default:
 				return $image;
 		}
+	}
+
+	/**
+	 * Parses a memory_limit value into bytes; null means no limit (-1 or 0).
+	 *
+	 * @param string $value A php.ini size such as "256M", "1G", "512K" or "-1".
+	 */
+	public static function parse_memory_limit( string $value ): ?int {
+		$value = strtolower( trim( $value ) );
+		if ( '' === $value ) {
+			return null;
+		}
+		$number = (int) $value;
+		switch ( substr( $value, -1 ) ) {
+			case 'g':
+				$number *= 1024;
+				// Fall through.
+			case 'm':
+				$number *= 1024;
+				// Fall through.
+			case 'k':
+				$number *= 1024;
+		}
+
+		return $number > 0 ? $number : null;
+	}
+
+	/**
+	 * Whether decoding a bitmap of this size is expected to fit in the memory that is left.
+	 *
+	 * GD holds a true-color bitmap at about 5 bytes per pixel; a rotation or flip makes a second copy.
+	 *
+	 * @param int      $width   Pixels.
+	 * @param int      $height  Pixels.
+	 * @param bool     $copies  Whether a rotation or flip will be applied.
+	 * @param int|null $limit   Memory limit in bytes, null for none.
+	 * @param int      $used    Bytes already in use.
+	 */
+	public static function fits_in_memory( int $width, int $height, bool $copies, ?int $limit, int $used ): bool {
+		if ( null === $limit ) {
+			return true;
+		}
+		$needed = $width * $height * 5 * ( $copies ? 2 : 1 );
+
+		return $used + $needed <= $limit;
+	}
+
+	private static function memory_limit(): ?int {
+		return self::parse_memory_limit( (string) ini_get( 'memory_limit' ) );
 	}
 
 	private static function rotate( \GdImage $image, int $degrees ): \GdImage {
