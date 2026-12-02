@@ -45,12 +45,27 @@ final class ImageFiles {
 	 * @return array{original?: string, thumb?: string}
 	 */
 	public static function for_image( int $gallery_id, string $filename ): array {
-		if ( '' === $filename || basename( $filename ) !== $filename || str_contains( $filename, '\\' ) || '.' === $filename || '..' === $filename ) {
+		if ( ! self::is_plain_file_name( $filename ) ) {
 			return array();
 		}
 
 		$dir = self::gallery_dir( $gallery_id );
 		if ( null === $dir ) {
+			return array();
+		}
+
+		return self::for_dir( $dir, $filename );
+	}
+
+	/**
+	 * Like for_image(), for a gallery directory already known (see gallery_dir()), so a loop over many images needs no query per image.
+	 *
+	 * @param string $dir      Absolute gallery directory, without a trailing slash.
+	 * @param string $filename The image file name as stored in `ngg_pictures.filename`.
+	 * @return array{original?: string, thumb?: string}
+	 */
+	public static function for_dir( string $dir, string $filename ): array {
+		if ( '' === $dir || ! self::is_plain_file_name( $filename ) ) {
 			return array();
 		}
 
@@ -62,6 +77,10 @@ final class ImageFiles {
 			'original' => $dir . '/' . $filename,
 			'thumb'    => is_file( $dash ) ? $dash : $underscore,
 		);
+	}
+
+	private static function is_plain_file_name( string $filename ): bool {
+		return '' !== $filename && basename( $filename ) === $filename && ! str_contains( $filename, '\\' ) && '.' !== $filename && '..' !== $filename;
 	}
 
 	/**

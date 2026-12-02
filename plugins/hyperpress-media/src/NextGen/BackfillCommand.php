@@ -44,14 +44,15 @@ final class BackfillCommand {
 			\WP_CLI::error( 'Run this command as the site user so the AVIF files are owned by it, or pass --allow-root to run as root anyway.' );
 		}
 
+		try {
+			$options = Backfill::parse_cli_options( $assoc_args );
+		} catch ( \InvalidArgumentException $e ) {
+			\WP_CLI::error( $e->getMessage() );
+			return;
+		}
+
 		$counts = Backfill::run(
-			array(
-				'gallery' => $assoc_args['gallery'] ?? null,
-				'limit'   => (int) ( $assoc_args['limit'] ?? 0 ),
-				'dry_run' => isset( $assoc_args['dry-run'] ),
-				'prune'   => isset( $assoc_args['prune'] ),
-				'force'   => isset( $assoc_args['force'] ),
-			),
+			$options,
 			static function ( string $line ): void {
 				\WP_CLI::log( $line );
 			}
@@ -61,6 +62,6 @@ final class BackfillCommand {
 		foreach ( $counts as $key => $count ) {
 			$summary[] = $key . ': ' . $count;
 		}
-		\WP_CLI::success( ( isset( $assoc_args['dry-run'] ) ? 'Dry run. ' : '' ) . implode( ', ', $summary ) );
+		\WP_CLI::success( ( $options['dry_run'] ? 'Dry run. ' : '' ) . implode( ', ', $summary ) );
 	}
 }

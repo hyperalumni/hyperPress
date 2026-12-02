@@ -125,6 +125,24 @@ final class ImageFilesTest extends WP_UnitTestCase {
 		$this->assertSame( array(), ImageFiles::thumb_candidates( 999999, 'a.jpg' ) );
 	}
 
+	public function test_for_dir_answers_like_for_image_without_a_query(): void {
+		list( $gid, $dir ) = $this->gallery_with_thumbs( array( 'thumbs_a.jpg' ) );
+		$queries           = 0;
+		$counter           = static function ( $query ) use ( &$queries ) {
+			++$queries;
+			return $query;
+		};
+		add_filter( 'query', $counter );
+
+		$result = ImageFiles::for_dir( $dir, 'a.jpg' );
+
+		remove_filter( 'query', $counter );
+		$this->assertSame( 0, $queries );
+		$this->assertSame( ImageFiles::for_image( $gid, 'a.jpg' ), $result );
+		$this->assertSame( array(), ImageFiles::for_dir( $dir, '../a.jpg' ) );
+		$this->assertSame( array(), ImageFiles::for_dir( $dir, '' ) );
+	}
+
 	public function test_for_image_is_empty_for_an_unknown_gallery(): void {
 		$this->assertSame( array(), ImageFiles::for_image( 999999, 'a.jpg' ) );
 	}

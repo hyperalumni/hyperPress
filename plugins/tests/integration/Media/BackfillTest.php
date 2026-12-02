@@ -191,6 +191,107 @@ final class BackfillTest extends WP_UnitTestCase {
 		$this->assertFileDoesNotExist( $dir . '/thumbs/thumbs_a.jpg.avif' );
 	}
 
+	public function test_the_gallery_path_is_read_once_per_gallery_not_once_per_image(): void {
+		global $wpdb;
+		$this->gallery( 'g-one', array( 'a.jpg', 'b.jpg', 'c.jpg', 'd.jpg' ) );
+		$path_queries = 0;
+		$table        = $wpdb->prefix . 'ngg_gallery';
+		$counter      = static function ( $query ) use ( &$path_queries, $table ) {
+			if ( is_string( $query ) && str_contains( $query, 'SELECT path FROM ' . $table ) ) {
+				++$path_queries;
+			}
+			return $query;
+		};
+		add_filter( 'query', $counter );
+
+		$counts = Backfill::run();
+
+		remove_filter( 'query', $counter );
+		$this->assertSame( $this->counts( array( 'created' => 4 ) ), $counts );
+		$this->assertSame( 1, $path_queries );
+	}
+
+	/**
+	 * @return array<string,array{array<string,mixed>,array<string,mixed>}>
+	 */
+	public static function valid_cli_options(): array {
+		$none = array(
+			'gallery' => null,
+			'limit'   => 0,
+			'dry_run' => false,
+			'prune'   => false,
+			'force'   => false,
+		);
+
+		return array(
+			'nothing'            => array( array(), $none ),
+			'limit as a string'  => array( array( 'limit' => '25' ), array_merge( $none, array( 'limit' => 25 ) ) ),
+			'limit as an int'    => array( array( 'limit' => 3 ), array_merge( $none, array( 'limit' => 3 ) ) ),
+			'gallery id'         => array( array( 'gallery' => '7' ), array_merge( $none, array( 'gallery' => '7' ) ) ),
+			'gallery slug'       => array( array( 'gallery' => 'build-season' ), array_merge( $none, array( 'gallery' => 'build-season' ) ) ),
+			'gallery as an int'  => array( array( 'gallery' => 7 ), array_merge( $none, array( 'gallery' => 7 ) ) ),
+			'every flag'         => array(
+				array(
+					'dry-run' => true,
+					'prune'   => true,
+					'force'   => true,
+				),
+				array_merge(
+					$none,
+					array(
+						'dry_run' => true,
+						'prune'   => true,
+						'force'   => true,
+					)
+				),
+			),
+			'a negated flag'     => array( array( 'dry-run' => false ), $none ),
+			'other args ignored' => array( array( 'allow-root' => true ), $none ),
+		);
+	}
+
+	/**
+	 * @dataProvider valid_cli_options
+	 * @param array<string,mixed> $args     Parsed WP-CLI arguments.
+	 * @param array<string,mixed> $expected Options for run().
+	 */
+	public function test_parse_cli_options_accepts_valid_input( array $args, array $expected ): void {
+		$this->assertSame( $expected, Backfill::parse_cli_options( $args ) );
+	}
+
+	/**
+	 * @return array<string,array{array<string,mixed>,string}>
+	 */
+	public static function invalid_cli_options(): array {
+		return array(
+			'limit zero'          => array( array( 'limit' => '0' ), '--limit' ),
+			'limit negative'      => array( array( 'limit' => '-5' ), '--limit' ),
+			'limit text'          => array( array( 'limit' => 'ten' ), '--limit' ),
+			'limit decimal'       => array( array( 'limit' => '2.5' ), '--limit' ),
+			'limit with a suffix' => array( array( 'limit' => '10x' ), '--limit' ),
+			'limit bare'          => array( array( 'limit' => true ), '--limit' ),
+			'limit empty'         => array( array( 'limit' => '' ), '--limit' ),
+			'gallery bare'        => array( array( 'gallery' => true ), '--gallery' ),
+			'gallery empty'       => array( array( 'gallery' => '' ), '--gallery' ),
+			'gallery blank'       => array( array( 'gallery' => '  ' ), '--gallery' ),
+			'dry-run with value'  => array( array( 'dry-run' => 'yes' ), '--dry-run' ),
+			'prune with value'    => array( array( 'prune' => '1' ), '--prune' ),
+			'force with value'    => array( array( 'force' => 'now' ), '--force' ),
+		);
+	}
+
+	/**
+	 * @dataProvider invalid_cli_options
+	 * @param array<string,mixed> $args    Parsed WP-CLI arguments.
+	 * @param string              $mention What the message must name.
+	 */
+	public function test_parse_cli_options_rejects_invalid_input( array $args, string $mention ): void {
+		$this->expectException( \InvalidArgumentException::class );
+		$this->expectExceptionMessageMatches( '/' . preg_quote( $mention, '/' ) . '/' );
+
+		Backfill::parse_cli_options( $args );
+	}
+
 	public function test_limit_stops_after_n_images_and_the_run_resumes(): void {
 		list( , $dir ) = $this->gallery( 'g-one', array( 'a.jpg', 'b.jpg', 'c.jpg' ), null, array( 'thumbs_a.jpg' ) );
 

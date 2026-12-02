@@ -35,6 +35,62 @@ final class Backfill {
 	}
 
 	/**
+	 * Turns the named arguments of the WP-CLI command into options for run().
+	 *
+	 * `--limit` must be a positive integer (digits only), `--gallery` a non-empty id or slug, and `--dry-run`, `--prune` and `--force` are plain flags (a value is an error; `--no-<flag>` is the same as leaving it out).
+	 *
+	 * @param array<string,mixed> $assoc_args The parsed named arguments; unknown ones are ignored.
+	 * @return array{gallery:mixed,limit:int,dry_run:bool,prune:bool,force:bool}
+	 * @throws \InvalidArgumentException With a message naming the bad option.
+	 */
+	public static function parse_cli_options( array $assoc_args ): array {
+		$limit = 0;
+		if ( array_key_exists( 'limit', $assoc_args ) ) {
+			$value = $assoc_args['limit'];
+			if ( is_int( $value ) ) {
+				$value = (string) $value;
+			}
+			if ( ! is_string( $value ) || 1 !== preg_match( '/^[0-9]+$/', $value ) || (int) $value < 1 ) {
+				throw new \InvalidArgumentException( '--limit must be a positive whole number, for example --limit=50.' );
+			}
+			$limit = (int) $value;
+		}
+
+		$gallery = null;
+		if ( array_key_exists( 'gallery', $assoc_args ) ) {
+			$value = $assoc_args['gallery'];
+			if ( is_int( $value ) ) {
+				$value = (string) $value;
+			}
+			if ( ! is_string( $value ) || '' === trim( $value ) ) {
+				throw new \InvalidArgumentException( '--gallery needs a gallery id or slug, for example --gallery=12 or --gallery=build-season.' );
+			}
+			$gallery = $assoc_args['gallery'];
+		}
+
+		$flags = array();
+		foreach ( array(
+			'dry-run' => 'dry_run',
+			'prune'   => 'prune',
+			'force'   => 'force',
+		) as $name => $key ) {
+			$value = $assoc_args[ $name ] ?? false;
+			if ( true !== $value && false !== $value ) {
+				throw new \InvalidArgumentException( esc_html( sprintf( '--%s takes no value; pass it alone.', $name ) ) );
+			}
+			$flags[ $key ] = $value;
+		}
+
+		return array(
+			'gallery' => $gallery,
+			'limit'   => $limit,
+			'dry_run' => $flags['dry_run'],
+			'prune'   => $flags['prune'],
+			'force'   => $flags['force'],
+		);
+	}
+
+	/**
 	 * Runs the backfill.
 	 *
 	 * @param array<string,mixed> $options  See the class description.
@@ -61,7 +117,7 @@ final class Backfill {
 
 			$complete = true;
 			foreach ( self::filenames( $gid ) as $filename ) {
-				$files = ImageFiles::for_image( $gid, $filename );
+				$files = ImageFiles::for_dir( $dir, $filename );
 				if ( ! isset( $files['original'] ) ) {
 					++$counts['skipped'];
 					continue;
