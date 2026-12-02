@@ -189,9 +189,9 @@ Each line is pinned by a test in the task named in brackets.
 - Modify: `docs/superpowers/plans/2026-12-01-plugins-nextgen-avif.md` (execution notes, status banner), `docs/superpowers/specs/2026-12-01-plugins-nextgen-avif-design.md` (if Step 1 contradicts it)
 
 - [ ] **Step 1: Check in a browser on the local hyperalumni site** (http://localhost:3080, use the in-app browser): a gallery grid, an album with lightbox previews and the image browser show AVIF in the network panel; deleting one `.avif` file makes only that image fall back to JPEG; `touch`ing a source JPEG makes its sidecar stale and the page falls back.
-- [ ] **Step 2: Run everything.** From the repo root: `pnpm exec nx run-many -t lint-js lint-css lint-php lint` and the plugin and theme PHP suites. Expected: all pass.
-- [ ] **Step 3: Write the rollout runbook** into the execution notes: deploy the plugin and theme; on hyperalumni first (493 images) run `wp hyperpress-media nextgen-avif --dry-run`, then the real run as the site user (not root) under `nice` in tmux, then `wp runcache purge` (read `wp help runcache purge` first); verify in the browser; repeat on hyperonline (10,650 images, expect hours). Add the status banner to this plan.
-- [ ] **Step 4: Commit** (`docs(plans): complete nextgen avif plan`), with the spec if it changed.
+- [x] **Step 2: Run everything.** From the repo root: `pnpm exec nx run-many -t lint-js lint-css lint-php lint` and the plugin and theme PHP suites. Expected: all pass.
+- [x] **Step 3: Write the rollout runbook** into the execution notes: deploy the plugin and theme; on hyperalumni first (493 images) run `wp hyperpress-media nextgen-avif --dry-run`, then the real run as the site user (not root) under `nice` in tmux, then `wp runcache purge` (read `wp help runcache purge` first); verify in the browser; repeat on hyperonline (10,650 images, expect hours). Add the status banner to this plan.
+- [x] **Step 4: Commit** (`docs(plans): add the nextgen avif rollout runbook`), with the spec if it changed.
 
 ---
 
@@ -210,6 +210,31 @@ Each line is pinned by a test in the task named in brackets.
 
 The owner chose quality 65 and GD's default speed (-1), and set both as the final defaults of `AvifEncoder`. The comparison ran on 20 real gallery JPEGs (all 1080 px on the short side, 0.78 to 1.75 MP, 4,893 KB in total) in the tooling image. AVIF size as a share of the JPEG size at the default speed: q40 24%, q50 36%, q60 52%, q65 59%, q70 66%, about 0.23 s per image. Speed 4 is about five times slower for about 0.2% smaller files; speed 8 is 2.5 times faster at the same size, except that one already heavily compressed image came out larger at speed 8 (the size guard discards such results). Backfill time at 0.23 s per image is therefore about 40 minutes for hyperonline's 10,650 originals plus thumbnails and cache files may double or triple it, not the hours estimated earlier.
 
-### Still to record during execution
+### Rollout runbook (Task 8)
 
-The lightbox swap-point finding (Task 7), and the rollout runbook (Task 8).
+Do hyperalumni first (493 images), then hyperonline (10,650 images in 135 galleries). Until the backfill runs nothing changes visibly, because the templates emit nothing without a sidecar.
+
+1. **Preconditions.**
+   - NextGEN 4.6.2 on both sites.
+   - PHP GD with AVIF: `wp eval 'var_dump(function_exists("imageavif"));'` must print `bool(true)`. Verified on hyperonline: PHP 8.5.13 in RunCloud's `php85rc` container.
+   - Free disk space: AVIF files are about 59% of the JPEG size at quality 65. hyperonline's gallery folder is 5.3 GB, so expect roughly 3 GB more. Check `df -h`.
+   - The usual plugins (`hyperpress-utils` and the others) stay active.
+2. **Deploy** the new `hyperpress-media` plugin and the Foundation theme to hyperalumni, then to hyperonline.
+3. **Run as the site user, not root.** The files must be owned like the originals so the web process can replace or delete them. Find the user with `stat -c %U wp-content/gallery` (the RunCloud web app's system user) and put `sudo -u <site-user>` in front of every `wp` command. Afterwards check with `ls -l` that new `*.avif` files have the same owner as their JPEG, and `chown` them if not. WP-CLI needs `--allow-root` as root and the backfill refuses root unless given `--allow-root`; do not use it.
+4. **Backfill.**
+   - `sudo -u <site-user> wp hyperpress-media nextgen-avif --dry-run` and check the counts.
+   - Try `--gallery=<one-gallery> --limit=20` and look at the result in a browser (grid, album, lightbox) with the network panel showing AVIF.
+   - Then the full run in tmux or screen under `nice`: `nice sudo -u <site-user> wp hyperpress-media nextgen-avif`. Expect roughly 0.2 to 0.3 seconds per file at quality 65: about 1 to 3 hours for hyperonline (originals, thumbnails and cache files), minutes for hyperalumni.
+   - It is resumable and idempotent: re-run it to pick up anything missed. `--force` re-encodes everything (use it after changing the quality filter `hyperpress_media_nextgen_avif_quality`). `--prune` removes sidecars whose JPEG is gone.
+5. **Purge the page cache** after the backfill: `wp runcache purge` or `wp runcache purge-and-preload` (read `wp help runcache purge` first). Pages cached earlier keep their JPEG markup until purged. Pages cached with `<picture>` stay valid, because stale sidecars are overwritten, never deleted.
+6. **Verify** in Chrome with the network panel: open a gallery, an album page and the lightbox; thumbnails and lightbox images should be `image/avif`. Delete one `.avif` and confirm only that image falls back to the JPEG (after a cache purge). `touch` a source JPEG and confirm it falls back too (stale sidecar). Note that in supporting browsers the lightbox rewrites the anchor `href` to the AVIF, so right-click "save image" and a copied link give the AVIF there; the markup `href` stays the JPEG.
+7. **Rollback.** The sidecars are inert without the new code. To disable only the lightbox swap, return false from the filter `hyperpress_media_nextgen_avif_lightbox`. To remove the files, run as the site user, first with `-print` as a dry run and then with `-delete`: `find <gallery path> -type f \( -iname '*.jpg.avif' -o -iname '*.jpeg.avif' -o -iname '*.png.avif' -o -iname '*.webp.avif' \) -delete`. Revert the theme templates to stop the markup.
+8. **Known limits.**
+   - GD drops ICC color profiles on encode, so Display-P3 phone photos can shift slightly.
+   - NextGEN has no hook for rotate, flip, watermark or thumbnail regeneration, so a changed source simply reads as stale (the JPEG is served) until the next backfill.
+   - When both `thumbs-` and `thumbs_` thumbnails exist, the dash one is converted at upload and the backfill converts both.
+   - The `--limit` option counts images that needed work.
+
+### Verification run (Task 8, 2026-12-01)
+
+`nx run-many -t lint-js lint-css lint-php lint`: all pass except `@hyper/press-uikit:lint-php`, which cannot start in this worktree (`stat .../docker/.env: no such file or directory`; the git-ignored env files are not copied into worktrees). The uikit theme is unchanged by this branch. `pnpm fmt:check` flags four files this branch does not touch (`plans/2026-11-01-plugins-link-shortcode.md`, `plans/2026-11-14-event-venue-map.md`, `plans/2026-11-14-shared-venue-map.md`, `specs/2026-11-01-plugins-link-shortcode-design.md`); every file this branch changed passes. Plugins: unit 256 tests, 652 assertions; integration 2044 tests, 6273 assertions, 7 skipped (6 before, plus the read-only-directory test that is skipped when running as root). Foundation theme integration: 577 tests, 1521 assertions, 15 skipped; with `HYPERPRESS_TEST_WITHOUT_EXTRACTED=1` passed through `-e`: 577 tests, 1520 assertions, 15 skipped. `composer lint` passes in both.
