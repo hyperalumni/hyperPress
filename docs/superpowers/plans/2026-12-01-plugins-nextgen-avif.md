@@ -1,5 +1,7 @@
 # NextGEN AVIF Sidecars and `<picture>` Implementation Plan
 
+> **STATUS: ✅ COMPLETED** (2026-12-01), except the checks that need NextGEN running on a site. All code, tests and docs are done on branch `feat/nextgen-avif` (commits `c6e40b59`..HEAD). Plugins integration 2082 tests, unit 256, theme integration 583 (15 env-gated skips), `composer lint` clean in both; the new plugin code also passes on PHP 8.3.35. Left unticked on purpose: Task 4 Steps 1 and 5, Task 5 Step 3, Task 7 Step 3 and Task 8 Step 1 (all need NextGEN 4.6.2 installed on a local or live site; the lightbox script was checked in Chromium on a static page instead, not against real SimpleLightbox markup), and Task 2 Step 1 (visual tuning), which the owner replaced by choosing quality 65 after a 20-image size comparison.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Serve AVIF to supporting browsers for NextGEN galleries, albums, the image browser and the SimpleLightbox lightbox, using AVIF sidecar files and `<picture>`.
@@ -264,6 +266,14 @@ Do hyperalumni first (493 images), then hyperonline (10,650 images in 135 galler
    - Images whose AVIF is not smaller than the source get no sidecar, so every run examines them again (about 0.2 s each).
    - Sidecar URLs carry `?ver=<source mtime>`, so a re-encoded sidecar gets a new URL; pages cached with the old URL keep working because the file name is the same.
    - The `--limit` option counts images that needed work, and failed images count toward the limit. A run cut by the limit skips that gallery's thumbnails and cache files and stops before later galleries; a later run without the limit finishes the job.
+
+### Known follow-ups
+
+- Run the unchecked steps above on a local site with NextGEN 4.6.2 installed (a scratch compose project with its own ports avoids touching the existing local sites): `wp hyperpress-media nextgen-avif` is registered, `ngg_added_new_image` fires on a real upload and converts, the grid, album and image browser emit `<picture>` and `data-avif`, and the real SimpleLightbox opens the AVIF.
+- Bulk imports (ZIP, folder, FTP scan) convert only the first images of a request (per-request cap and time guard); a cron-scheduled per-gallery backfill after such imports would remove the manual `wp hyperpress-media nextgen-avif --gallery=<id>` step.
+- `STATUS_LARGER` leaves no marker, so images whose AVIF is not smaller are re-encoded on every backfill run (about 0.2 s each); a marker file would end that.
+- Orphaned `*.avif.tmp-*` files from a crashed run are not pruned; the lightbox script loads on every front-end page when NextGEN is active; root-relative NextGEN URLs get no AVIF (NextGEN returns absolute URLs today); GD drops ICC profiles.
+- Real-site facts still to confirm on the servers: the site's system user and whether the RunCloud wrapper runs PHP as that user, `exif` available in the CLI PHP, the options of `wp runcache purge`.
 
 ### Verification run (Task 8, 2026-12-01)
 
