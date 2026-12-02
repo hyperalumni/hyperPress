@@ -16,6 +16,9 @@ final class Plugin {
 		if ( class_exists( 'Imagely\NGG\DataMappers\Album' ) ) {
 			NextGen\Breadcrumbs::register();
 			NextGen\AutoConvert::register();
+			if ( defined( 'WP_CLI' ) && WP_CLI ) {
+				\WP_CLI::add_command( 'hyperpress-media nextgen-avif', NextGen\BackfillCommand::class );
+			}
 		}
 	}
 }
