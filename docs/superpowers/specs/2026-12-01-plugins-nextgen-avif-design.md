@@ -49,7 +49,7 @@ NextGEN Gallery serves JPEG originals and thumbnails. Serve AVIF to browsers tha
 ### Lookup helper
 
 - A plugin function returns the sidecar URL for a NextGEN file URL when a fresh sidecar exists, otherwise null. It maps the URL to a path, caches results per request, and refuses paths outside the NextGEN gallery path.
-- The theme calls it behind `function_exists`, so the theme works with the plugin deactivated.
+- The helper is exposed as a filter, `hyperpress_nextgen_avif_url` (arguments: `string $avif_url` default `''`, `string $url`), answered by `hyperpress-media`. The theme only applies the filter, as it does for its other extension points, and knows nothing about the plugin; with the plugin off the filter returns `''` and the templates render as today.
 
 ### Templates
 
