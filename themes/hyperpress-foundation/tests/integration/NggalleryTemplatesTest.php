@@ -453,6 +453,20 @@ final class NggalleryTemplatesTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'data-avif', $album );
 	}
 
+	public function test_a_version_query_on_the_avif_url_survives_in_the_markup(): void {
+		$this->answer_avif(
+			array(
+				'https://example.test/thumb-5.jpg' => 'https://example.test/thumb-5.jpg.avif?ver=1700000000',
+				'https://example.test/full-5.jpg'  => 'https://example.test/full-5.jpg.avif?ver=1700000000',
+			)
+		);
+
+		$html = $this->render( 'gallery.php', $this->grid_vars( array( $this->image() ) ) );
+
+		$this->assertStringContainsString( 'srcset="https://example.test/thumb-5.jpg.avif?ver=1700000000"', $html );
+		$this->assertStringContainsString( 'data-avif="https://example.test/full-5.jpg.avif?ver=1700000000"', $html );
+	}
+
 	public function test_grid_wraps_the_thumbnail_in_picture_when_a_sidecar_exists(): void {
 		$this->answer_avif( array( 'https://example.test/thumb-5.jpg' => 'https://example.test/thumb-5.jpg.avif' ) );
 

@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * A theme applies `apply_filters( 'hyperpress_nextgen_avif_url', '', $url )` and offers an AVIF source only when the answer is not empty. A sidecar counts only when it is fresh (see AvifSidecars::is_fresh()), so a stale or missing file is never offered.
  *
- * The URL is mapped to a file through `content_url()` and `WP_CONTENT_DIR` ignoring the scheme. Anything that does not resolve to a regular jpg, jpeg, png or webp file whose real path is inside `WP_CONTENT_DIR` (traversal, symlinks out) answers an empty string. Results are memoized per request.
+ * The URL is mapped to a file through `content_url()` and `WP_CONTENT_DIR` ignoring the scheme. Anything that does not resolve to a regular jpg, jpeg, png or webp file whose real path is inside `WP_CONTENT_DIR` (traversal, symlinks out) answers an empty string. The answer ends in `?ver=<source mtime>` (the original's query string is dropped), so a re-encoded sidecar has a new URL and no cache keeps serving the old one. Results are memoized per request.
  */
 final class SidecarLookup {
 
@@ -99,9 +99,14 @@ final class SidecarLookup {
 			return '';
 		}
 
-		// The sidecar is a different file: keep scheme, host and path of the original, drop its query string.
+		// The sidecar is a different file: keep scheme, host and path of the original, drop its query string and
+		// add the source mtime (equal to the fresh sidecar's) as the version, so a re-encoded sidecar gets a new URL.
+		$mtime = filemtime( $file );
+		if ( false === $mtime ) {
+			return '';
+		}
 		$scheme = isset( $parts['scheme'] ) ? $parts['scheme'] . '://' : '//';
 		$port   = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
-		return $scheme . $parts['host'] . $port . $parts['path'] . '.avif';
+		return $scheme . $parts['host'] . $port . $parts['path'] . '.avif?ver=' . $mtime;
 	}
 }

@@ -6,6 +6,9 @@ use WP_UnitTestCase;
 
 final class SidecarLookupTest extends WP_UnitTestCase {
 
+	/** The version query of a sidecar URL: the source mtime set by image(). */
+	private const VER = '?ver=1700000000';
+
 	private string $dir = '';
 
 	/** @var string[] Files and directories created outside the gallery directory, removed in tear_down(). */
@@ -65,7 +68,7 @@ final class SidecarLookupTest extends WP_UnitTestCase {
 	public function test_a_fresh_sidecar_returns_its_url(): void {
 		$this->image( 'photo.jpg' );
 
-		$this->assertSame( $this->url( 'photo.jpg.avif' ), SidecarLookup::url_for( $this->url( 'photo.jpg' ) ) );
+		$this->assertSame( $this->url( 'photo.jpg.avif' ) . self::VER, SidecarLookup::url_for( $this->url( 'photo.jpg' ) ) );
 	}
 
 	public function test_a_missing_sidecar_returns_empty(): void {
@@ -88,23 +91,50 @@ final class SidecarLookupTest extends WP_UnitTestCase {
 		$http     = preg_replace( '#^https?://#', 'http://', $original );
 		$https    = preg_replace( '#^https?://#', 'https://', $original );
 
-		$this->assertSame( preg_replace( '#^https?://#', 'http://', $this->url( 'photo.jpg.avif' ) ), SidecarLookup::url_for( $http ) );
-		$this->assertSame( preg_replace( '#^https?://#', 'https://', $this->url( 'photo.jpg.avif' ) ), SidecarLookup::url_for( $https ) );
+		$this->assertSame( preg_replace( '#^https?://#', 'http://', $this->url( 'photo.jpg.avif' ) ) . self::VER, SidecarLookup::url_for( $http ) );
+		$this->assertSame( preg_replace( '#^https?://#', 'https://', $this->url( 'photo.jpg.avif' ) ) . self::VER, SidecarLookup::url_for( $https ) );
 	}
 
 	public function test_query_string_is_ignored(): void {
 		$this->image( 'photo.jpg' );
 
-		$this->assertSame( $this->url( 'photo.jpg.avif' ), SidecarLookup::url_for( $this->url( 'photo.jpg' ) . '?v=123#top' ) );
+		$this->assertSame( $this->url( 'photo.jpg.avif' ) . self::VER, SidecarLookup::url_for( $this->url( 'photo.jpg' ) . '?v=123#top' ) );
+	}
+
+	public function test_a_url_with_its_own_query_string_yields_exactly_one_ver_query(): void {
+		$this->image( 'photo.jpg' );
+
+		$result = SidecarLookup::url_for( $this->url( 'photo.jpg' ) . '?v=123&ver=9&x=1#top' );
+
+		$this->assertSame( $this->url( 'photo.jpg.avif' ) . self::VER, $result );
+		$this->assertSame( 1, substr_count( $result, '?' ) );
+		$this->assertSame( 1, substr_count( $result, 'ver=' ) );
+		$this->assertStringNotContainsString( '&', $result );
+	}
+
+	public function test_a_re_encoded_sidecar_gets_a_different_url(): void {
+		$source = $this->image( 'photo.jpg' );
+		$before = SidecarLookup::url_for( $this->url( 'photo.jpg' ) );
+
+		// The source changed and the sidecar was encoded again, with the new mtime.
+		touch( $source, 1700000500 );
+		touch( $source . '.avif', 1700000500 );
+		clearstatcache();
+		SidecarLookup::reset();
+		$after = SidecarLookup::url_for( $this->url( 'photo.jpg' ) );
+
+		$this->assertNotSame( '', $after );
+		$this->assertNotSame( $before, $after );
+		$this->assertSame( $this->url( 'photo.jpg.avif' ) . '?ver=1700000500', $after );
 	}
 
 	public function test_percent_encoded_and_unicode_names_are_decoded(): void {
 		$this->image( 'my photo.jpg' );
 		$this->image( 'été.JPG' );
 
-		$this->assertSame( $this->url( 'my%20photo.jpg.avif' ), SidecarLookup::url_for( $this->url( 'my%20photo.jpg' ) ) );
-		$this->assertSame( $this->url( 'été.JPG.avif' ), SidecarLookup::url_for( $this->url( 'été.JPG' ) ) );
-		$this->assertSame( $this->url( '%C3%A9t%C3%A9.JPG.avif' ), SidecarLookup::url_for( $this->url( '%C3%A9t%C3%A9.JPG' ) ) );
+		$this->assertSame( $this->url( 'my%20photo.jpg.avif' ) . self::VER, SidecarLookup::url_for( $this->url( 'my%20photo.jpg' ) ) );
+		$this->assertSame( $this->url( 'été.JPG.avif' ) . self::VER, SidecarLookup::url_for( $this->url( 'été.JPG' ) ) );
+		$this->assertSame( $this->url( '%C3%A9t%C3%A9.JPG.avif' ) . self::VER, SidecarLookup::url_for( $this->url( '%C3%A9t%C3%A9.JPG' ) ) );
 	}
 
 	public function test_dot_dot_traversal_returns_empty(): void {
@@ -162,7 +192,7 @@ final class SidecarLookupTest extends WP_UnitTestCase {
 		$url = $this->url( 'photo.jpg' );
 
 		$this->assertSame( 10, has_filter( 'hyperpress_nextgen_avif_url', array( SidecarLookup::class, 'filter' ) ) );
-		$this->assertSame( $this->url( 'photo.jpg.avif' ), apply_filters( 'hyperpress_nextgen_avif_url', '', $url ) );
+		$this->assertSame( $this->url( 'photo.jpg.avif' ) . self::VER, apply_filters( 'hyperpress_nextgen_avif_url', '', $url ) );
 		$this->assertSame( 'https://cdn.example/x.avif', apply_filters( 'hyperpress_nextgen_avif_url', 'https://cdn.example/x.avif', $url ) );
 		$this->assertSame( '', apply_filters( 'hyperpress_nextgen_avif_url', '', $this->url( 'missing.jpg' ) ) );
 	}
@@ -174,7 +204,7 @@ final class SidecarLookupTest extends WP_UnitTestCase {
 		$this->assertSame( 'https://cdn.example/x.avif', SidecarLookup::filter( 'https://cdn.example/x.avif', 5 ) );
 
 		$this->image( 'photo.jpg' );
-		$this->assertSame( $this->url( 'photo.jpg.avif' ), SidecarLookup::filter( null, $this->url( 'photo.jpg' ) ) );
+		$this->assertSame( $this->url( 'photo.jpg.avif' ) . self::VER, SidecarLookup::filter( null, $this->url( 'photo.jpg' ) ) );
 	}
 
 	public function test_a_symlinked_source_whose_sidecar_is_only_beside_the_target_returns_empty(): void {
@@ -183,18 +213,18 @@ final class SidecarLookupTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'symlink() is not allowed here.' );
 		}
 
-		$this->assertSame( $this->url( 'target.jpg.avif' ), SidecarLookup::url_for( $this->url( 'target.jpg' ) ) );
+		$this->assertSame( $this->url( 'target.jpg.avif' ) . self::VER, SidecarLookup::url_for( $this->url( 'target.jpg' ) ) );
 		$this->assertSame( '', SidecarLookup::url_for( $this->url( 'link.jpg' ) ) );
 	}
 
 	public function test_results_are_memoized_until_reset(): void {
 		$source = $this->image( 'photo.jpg' );
 		$url    = $this->url( 'photo.jpg' );
-		$this->assertSame( $this->url( 'photo.jpg.avif' ), SidecarLookup::url_for( $url ) );
+		$this->assertSame( $this->url( 'photo.jpg.avif' ) . self::VER, SidecarLookup::url_for( $url ) );
 
 		wp_delete_file( $source . '.avif' );
 		clearstatcache();
-		$this->assertSame( $this->url( 'photo.jpg.avif' ), SidecarLookup::url_for( $url ), 'Memoized.' );
+		$this->assertSame( $this->url( 'photo.jpg.avif' ) . self::VER, SidecarLookup::url_for( $url ), 'Memoized.' );
 
 		SidecarLookup::reset();
 		$this->assertSame( '', SidecarLookup::url_for( $url ) );

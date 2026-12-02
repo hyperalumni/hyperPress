@@ -241,7 +241,7 @@ final class AutoConvertTest extends WP_UnitTestCase {
 
 		do_action( 'ngg_added_new_image', $this->image( 'a.jpg' ) );
 		$this->assertFileExists( $original . '.avif' );
-		$this->assertSame( $url . '.avif', SidecarLookup::filter( '', $url ) );
+		$this->assertSame( $url . '.avif?ver=' . filemtime( $original ), SidecarLookup::filter( '', $url ) );
 
 		do_action( 'ngg_delete_picture', 1, $this->image( 'a.jpg' ) );
 		$this->assertSame( '', SidecarLookup::filter( '', $url ), 'The hit must not outlive the removal.' );
