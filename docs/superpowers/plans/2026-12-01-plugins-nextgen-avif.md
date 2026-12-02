@@ -1,0 +1,199 @@
+# NextGEN AVIF Sidecars and `<picture>` Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Serve AVIF to supporting browsers for NextGEN galleries, albums, the image browser and the SimpleLightbox lightbox, using AVIF sidecar files and `<picture>`.
+
+**Architecture:** `hyperpress-media` writes `<file>.avif` next to NextGEN originals and thumbnails (on upload through NextGEN hooks, and through a resumable WP-CLI backfill) and answers the filter `hyperpress_nextgen_avif_url`. The Foundation theme templates apply that filter and emit `<picture>` and `data-avif` only when a fresh sidecar exists. A small plugin script swaps the lightbox source to the AVIF in supporting browsers.
+
+**Tech Stack:** PHP >=8.3 (GD `imageavif()`, EXIF), WordPress 6.9, PHPUnit in Docker, WP-CLI, plain JavaScript (no build step), Foundation theme PHP templates.
+
+**Spec:** `docs/superpowers/specs/2026-12-01-plugins-nextgen-avif-design.md`
+
+## Global Constraints
+
+- PHP floor `>=8.3` everywhere; the code must not use 8.4/8.5-only features. Production hyperonline runs 8.5.13 in RunCloud's `php85rc` container; GD there reports `imageavif()` and AVIF support.
+- Sidecar name: append `.avif` to the full file name (`101_4975.JPG` becomes `101_4975.JPG.avif`). JPEG originals are never deleted or replaced.
+- Fresh sidecar: it exists and its modification time equals the source's. After writing, the converter sets the sidecar's mtime to the source's mtime. Stale or missing means plain JPEG output.
+- Sidecars are overwritten in place and deleted only when their source image is gone (NextGEN deletion hook, or `--prune`). A stale sidecar is never deleted.
+- File ownership: the sidecar gets the source's mode and, when privileged enough, its owner. The backfill refuses to run as root without `--allow-root`.
+- Conversion on upload runs in the same request; every failure is caught, logged and ignored, so an upload never fails because of AVIF.
+- Target NextGEN 4.6.2 (production on both sites). If a hook is missing, automatic conversion is skipped and the backfill is the way to convert.
+- The theme is presentation-only and knows nothing about any plugin: it talks through `hyperpress_*` filters. The filter is `hyperpress_nextgen_avif_url` (`string $avif_url` default `''`, `string $url`).
+- Identifiers are `hyperpress_` prefixed, text domain `hyperpress`, PHP in WordPress coding style (tabs), PHPCS gating (`composer lint` 0 violations).
+- No edits to NextGEN's own files, no server rewrite rules, no responsive `srcset` widths.
+- PHP runs in Docker only (never composer on the host): from `plugins/` run `docker compose run --rm php composer test:unit|test:integration|lint`. Theme tests from `themes/hyperpress-foundation/` with the same shape; they must also pass with `HYPERPRESS_TEST_WITHOUT_EXTRACTED=1` (no hyperpress-media), so theme tests add their own filter callbacks.
+- Node: `source ~/.nvm/nvm.sh && nvm use && export PATH="$HOME/.local/share/pnpm/bin:$PATH"` before any node or pnpm command.
+- Commit from the repo root with explicit pathspecs (`git add <paths>`, then `git commit -m "..." -- <paths>`), message style `type(scope): lowercase summary`. The working tree may hold unrelated edits (for example `.nvmrc`, `package.json`); never stage them.
+
+## Review Focus
+
+Each line is pinned by a test in the task named in brackets.
+
+1. Phone photos with an EXIF Orientation tag: the browser rotates the JPEG, so a naive GD copy would show the AVIF sideways. The AVIF must be oriented the same way. [Task 2]
+2. A source replaced or regenerated after conversion (including one whose mtime differs by a single second): the sidecar must read as stale and the page must fall back to the JPEG. [Task 2, Task 3]
+3. Odd files: uppercase extensions (`.JPG`), PNG with alpha, animated GIF, zero-byte or corrupt files, a read-only folder. The result is a clean status and never a partial `.avif`. [Task 2]
+4. Odd URLs reaching the lookup: `https` page with an `http` URL, a query string, `%20` or unicode in the name, `../` traversal, a URL outside the content directory. Only a real image inside `WP_CONTENT_DIR` may ever map to a path. [Task 3]
+5. A thumbnail with a sidecar but an original without one (or the reverse): `<picture>` and `data-avif` are decided independently, and neither appears alone with a missing file. [Task 7]
+
+---
+
+### Task 1: Tooling image with GD (AVIF, JPEG, WebP) and EXIF
+
+**Files:**
+
+- Modify: `plugins/Dockerfile`
+
+**Interfaces:**
+
+- Produces: a `php` Compose image where `function_exists( 'imageavif' )` and `extension_loaded( 'exif' )` are true (Tasks 2 to 5 and the tuning step depend on it).
+
+- [ ] **Step 1: Extend `plugins/Dockerfile`:** install `libavif-dev libjpeg-dev libpng-dev libwebp-dev` with the existing apt line, then `docker-php-ext-configure gd --with-avif --with-jpeg --with-webp` and `docker-php-ext-install gd exif` (keep `mysqli intl`).
+- [ ] **Step 2: Rebuild and verify.**
+      Run (from `plugins/`): `docker compose build php && docker compose run --rm php php -r 'var_dump(function_exists("imageavif"), extension_loaded("exif"));'`
+      Expected: `bool(true)` twice.
+- [ ] **Step 3: Run the existing suites to confirm nothing regressed.**
+      Run: `docker compose run --rm php composer test:unit && docker compose run --rm php composer test:integration`
+      Expected: both pass.
+- [ ] **Step 4: Commit** `git add plugins/Dockerfile docs/superpowers/plans/2026-12-01-plugins-nextgen-avif.md`, then `git commit -m "build(plugins): add gd with avif and exif to the tooling image" -- plugins/Dockerfile docs/superpowers/plans/2026-12-01-plugins-nextgen-avif.md`.
+
+### Task 2: Quality tuning, `AvifEncoder` and `AvifSidecars`
+
+**Files:**
+
+- Create: `plugins/hyperpress-media/src/NextGen/AvifEncoder.php`, `plugins/hyperpress-media/src/NextGen/AvifSidecars.php`
+- Create: `plugins/tests/unit/Media/AvifSidecarsTest.php`, `plugins/tests/unit/Media/AvifEncoderTest.php`
+- Create: `plugins/tests/fixtures/media/orientation-6.jpg` (a 4×2 px JPEG carrying EXIF Orientation 6)
+
+**Interfaces:**
+
+- Produces, namespace `HyperPress\Media\NextGen`:
+  - `AvifEncoder::available(): bool` (GD `imageavif` exists).
+  - `AvifEncoder::encode( string $source, string $dest, int $quality, int $speed ): bool`. Reads JPEG, PNG or WebP only, applies the EXIF Orientation for JPEG so the pixels match what browsers display, keeps PNG alpha, returns false (writes nothing) for anything else or on any failure.
+  - `AvifEncoder::DEFAULT_QUALITY` and `AvifEncoder::DEFAULT_SPEED` (`int` constants set from the tuning step below).
+  - `AvifSidecars::STATUS_CREATED|STATUS_FRESH|STATUS_SKIPPED|STATUS_FAILED` (string constants).
+  - `AvifSidecars::path( string $source ): string` returns `$source . '.avif'`.
+  - `AvifSidecars::is_fresh( string $source ): bool` is true when the sidecar exists and `filemtime` is equal to the source's.
+  - `AvifSidecars::convert( string $source, ?callable $encoder = null ): string` returns a status. `$encoder` takes the same four parameters as `AvifEncoder::encode` (default: `AvifEncoder::encode` called with the filtered quality and speed). Skips (STATUS_SKIPPED) a missing, unreadable or non-JPEG/PNG/WebP source; skips (STATUS_FRESH) a fresh sidecar; otherwise writes to `<sidecar>.tmp-<random>` then renames, sets the sidecar mtime to the source's, copies the source's mode, and tries `chown` to the source's owner (ignoring failure); catches every `Throwable`, removes the temp file, and returns STATUS_FAILED.
+  - `AvifSidecars::remove( string $source ): bool` deletes the sidecar if present (true when none remains).
+  - Filters `hyperpress_media_nextgen_avif_quality` and `hyperpress_media_nextgen_avif_speed` (ints, defaults the two constants).
+- These classes use no WordPress functions except `apply_filters` and `defined( 'ABSPATH' )`, which the unit bootstrap provides; if the unit bootstrap cannot supply `apply_filters`, guard the call with `function_exists`.
+
+- [ ] **Step 1: Tuning (decides the two constants).** The user supplies about 20 real JPEGs (include dark, high-contrast and phone photos) in `/tmp/opencode/avif-samples/`. Run an ad-hoc script (not committed) in the tooling container, mounted to that folder, that encodes each at quality 40, 50, 60 and 70 with the default speed and prints file sizes; the user views the results at full size. Record the chosen quality and speed, the sample set and the size ratios under "Outcome / execution notes" at the end of this plan.
+- [ ] **Step 2: Write failing tests** in `AvifSidecarsTest` (temp directory, injected fake encoder that writes bytes, so it needs no GD): `test_path_appends_avif_to_the_full_name_keeping_uppercase_extensions`, `test_convert_creates_a_sidecar_with_the_source_mtime`, `test_convert_reports_fresh_and_does_not_call_the_encoder_again`, `test_a_source_with_a_different_mtime_makes_the_sidecar_stale_and_it_is_rewritten`, `test_a_failing_encoder_leaves_no_partial_or_temp_file_and_returns_failed`, `test_a_throwing_encoder_returns_failed`, `test_missing_and_zero_byte_sources_are_skipped_or_failed_without_files`, `test_unsupported_types_such_as_gif_are_skipped`, `test_remove_deletes_only_the_sidecar`, `test_convert_in_a_read_only_directory_returns_failed`.
+      In `AvifEncoderTest` (real GD, `markTestSkipped` when `! AvifEncoder::available()`): `test_encode_writes_a_decodable_avif`, `test_exif_orientation_6_swaps_width_and_height` (reads the fixture; the AVIF is 2×4, checked through `getimagesize`), `test_png_alpha_is_kept` (`imagecolorat` alpha of a transparent pixel is non-opaque after decoding the AVIF), `test_a_corrupt_file_returns_false_and_writes_nothing`.
+- [ ] **Step 3: Run to verify they fail.** Run (from `plugins/`): `docker compose run --rm php composer test:unit -- --filter 'AvifSidecarsTest|AvifEncoderTest'`. Expected: FAIL (classes not found).
+- [ ] **Step 4: Implement both classes** to the interfaces above, and create the orientation fixture (write a 4×2 JPEG with GD, splice an EXIF APP1 segment with Orientation 6; keep it under 1 KB).
+- [ ] **Step 5: Run the tests and lint.** Run: `docker compose run --rm php composer test:unit -- --filter 'AvifSidecarsTest|AvifEncoderTest' && docker compose run --rm php composer lint`. Expected: PASS, 0 lint violations.
+- [ ] **Step 6: Commit** the new files plus this plan (boxes ticked, notes from Step 1): message `feat(media): add avif sidecar converter for nextgen files`.
+
+### Task 3: URL lookup and the `hyperpress_nextgen_avif_url` filter
+
+**Files:**
+
+- Create: `plugins/hyperpress-media/src/NextGen/SidecarLookup.php`
+- Modify: `plugins/hyperpress-media/src/Plugin.php:8-12` (register it unconditionally, next to `IconStyles`)
+- Create: `plugins/tests/integration/Media/SidecarLookupTest.php`
+
+**Interfaces:**
+
+- Consumes: `AvifSidecars::path()`, `AvifSidecars::is_fresh()`.
+- Produces: `SidecarLookup::register(): void` (adds the filter `hyperpress_nextgen_avif_url`, priority 10, 2 arguments), `SidecarLookup::filter( string $avif_url, string $url ): string`, `SidecarLookup::url_for( string $url ): string` (the sidecar's URL, or `''`). The URL-to-path mapping goes through the content URL and `WP_CONTENT_DIR` (scheme-insensitive), decodes the path, drops any query string, and requires a regular file with a jpg/jpeg/png/webp extension whose `realpath` is inside `WP_CONTENT_DIR`. Results are memoized per request by URL, with a `SidecarLookup::reset(): void` for tests.
+
+- [ ] **Step 1: Write failing tests** (WP_UnitTestCase, files created under `WP_CONTENT_DIR . '/gallery-test/'` and removed in `tear_down`): `test_a_fresh_sidecar_returns_its_url`, `test_a_missing_sidecar_returns_empty`, `test_a_stale_sidecar_returns_empty`, `test_http_url_matches_an_https_content_url`, `test_query_string_is_ignored`, `test_percent_encoded_and_unicode_names_are_decoded`, `test_dot_dot_traversal_returns_empty`, `test_a_url_outside_the_content_dir_returns_empty`, `test_non_image_extensions_return_empty`, `test_the_filter_is_registered_and_used_through_apply_filters`.
+- [ ] **Step 2: Run to verify failure.** Run: `docker compose run --rm php composer test:integration -- --filter SidecarLookupTest`. Expected: FAIL.
+- [ ] **Step 3: Implement `SidecarLookup`** and register it in `Plugin::boot()`.
+- [ ] **Step 4: Run tests and lint.** Run: `docker compose run --rm php composer test:integration -- --filter SidecarLookupTest && docker compose run --rm php composer lint`. Expected: PASS.
+- [ ] **Step 5: Commit** (`feat(media): answer hyperpress_nextgen_avif_url from fresh sidecars`), with this plan.
+
+### Task 4: NextGEN install, hook discovery and automatic conversion
+
+**Files:**
+
+- Create: `plugins/hyperpress-media/src/NextGen/AutoConvert.php`
+- Modify: `plugins/hyperpress-media/src/Plugin.php` (register `AutoConvert` inside the existing `class_exists( 'Imagely\NGG\DataMappers\Album' )` block)
+- Create: `plugins/tests/integration/Media/AutoConvertTest.php`
+
+**Interfaces:**
+
+- Consumes: `AvifSidecars::convert( string $source ): string`, `AvifSidecars::remove( string $source ): bool`.
+- Produces: `AutoConvert::register(): void`; `AutoConvert::on_image_ready( ... )` and `AutoConvert::on_image_deleted( ... )` whose exact signatures come from the hooks found in Step 2. Converts the original and the thumbnail of the image and, if Step 2 shows album previews use their own files, those too. Wraps all work in `try`/`catch ( \Throwable )` and logs through `error_log` only when `WP_DEBUG_LOG` is on.
+
+- [ ] **Step 1: Install NextGEN 4.6.2 in the local hyperalumni site** (it mounts the Foundation theme and the plugins; the uikit site runs a different theme). Start it if needed (`cd docker/hyperalumni && docker compose --profile local up -d`), then run `docker compose --profile local run --rm wpcli plugin install nextgen-gallery --version=4.6.2 --activate` (no `wp` prefix on this stack), activate the Foundation theme and `hyperpress-media` if they are not active, upload a few JPEGs into a new gallery through wp-admin, and note the files created under `wp-content/gallery/<name>/` (originals, `thumbs/`, `cache/`).
+- [ ] **Step 2: Discover and record the facts** in "Outcome / execution notes": the action names fired when an image is uploaded or its thumbnail (re)generated, and when an image is deleted (start from `grep -rn "do_action" wp-content/plugins/nextgen-gallery/src | grep -iE "thumb|upload|added|delete|generated"`; candidates are `ngg_added_new_image`, `ngg_after_new_images_added`, `ngg_delete_picture`, `ngg_generated_image`, none confirmed), their arguments, the thumbnail file naming under `thumbs/`, whether `previewurl` for an album points to `thumbs/` or `cache/`, and the table and column names (`ngg_pictures.filename`, `galleryid`, `ngg_gallery.gid`, `path`) the backfill will read.
+- [ ] **Step 3: Write failing tests** that fire the discovered actions with fixture images and assert the sidecars appear or disappear: `test_a_new_image_gets_original_and_thumbnail_sidecars`, `test_a_throwing_converter_does_not_break_the_hook`, `test_deleting_an_image_removes_its_sidecars_only`. When `AvifEncoder::available()` is false, inject a fake encoder through a filter `hyperpress_media_nextgen_avif_encoder` so the tests run without GD.
+- [ ] **Step 4: Run to verify failure,** implement `AutoConvert`, then run `docker compose run --rm php composer test:integration -- --filter AutoConvertTest && docker compose run --rm php composer lint`. Expected: PASS.
+- [ ] **Step 5: Manual check on the local hyperalumni site:** upload a new image through NextGEN and confirm `*.avif` appears beside the original and the thumbnail.
+- [ ] **Step 6: Commit** (`feat(media): convert nextgen images to avif on upload`), with this plan.
+
+### Task 5: Backfill CLI and prune
+
+**Files:**
+
+- Create: `plugins/hyperpress-media/src/NextGen/Backfill.php`, `plugins/hyperpress-media/src/NextGen/BackfillCommand.php`
+- Modify: `plugins/hyperpress-media/src/Plugin.php` (register the command only when `defined( 'WP_CLI' ) && WP_CLI`, inside the NextGEN block)
+- Create: `plugins/tests/integration/Media/BackfillTest.php`
+
+**Interfaces:**
+
+- Consumes: the table facts from Task 4 Step 2, `AvifSidecars::convert|remove|is_fresh`.
+- Produces: `Backfill::run( array $options ): array` where options are `gallery` (id or slug, optional), `limit` (int, optional, counts images), `dry_run` (bool), `prune` (bool); returns counts keyed `created`, `fresh`, `skipped`, `failed`, `pruned`. Iteration is by gallery then image, resumable because fresh sidecars are skipped. `Backfill::refuses_root( bool $allow_root ): bool` is true when the effective uid is 0 and `$allow_root` is false. `BackfillCommand` is the WP-CLI wrapper: `wp hyperpress-media nextgen-avif [--gallery=<id|slug>] [--limit=<n>] [--dry-run] [--prune] [--allow-root]`, printing the counts; it aborts with a clear error when `refuses_root()` is true.
+
+- [ ] **Step 1: Write failing tests** with a gallery created in the test database and fixture JPEGs: `test_run_converts_originals_and_thumbs_and_counts_them`, `test_a_second_run_reports_everything_fresh`, `test_limit_stops_after_n_images`, `test_gallery_option_restricts_to_one_gallery`, `test_dry_run_writes_nothing`, `test_prune_removes_sidecars_whose_source_is_gone_and_keeps_stale_ones`, `test_refuses_root_logic` (unit-level on the static method with explicit arguments).
+- [ ] **Step 2: Run to verify failure,** implement, then run `docker compose run --rm php composer test:integration -- --filter BackfillTest && docker compose run --rm php composer lint`. Expected: PASS.
+- [ ] **Step 3: Manual check on the local hyperalumni site:** `docker compose --profile local run --rm wpcli hyperpress-media nextgen-avif --dry-run`, then without `--dry-run`, then again (all fresh).
+- [ ] **Step 4: Commit** (`feat(media): add resumable nextgen avif backfill command`), with this plan.
+
+### Task 6: Theme helper and grid, album and image browser templates
+
+**Files:**
+
+- Modify: `themes/hyperpress-foundation/library/helpers.php` (add `hyperpress_nextgen_avif_url( string $url ): string`)
+- Modify: `themes/hyperpress-foundation/template-parts/nextgen/gallery-grid.php:49-70, 83-92`, `themes/hyperpress-foundation/nggallery/album-compact.php:53-67`, `themes/hyperpress-foundation/template-parts/nextgen/imagebrowser.php:28-45`
+- Modify: `themes/hyperpress-foundation/AGENTS.md` (add the filter to the extension-point list), `plugins/AGENTS.md` (note the sidecars, filter and CLI under the NextGEN conventions)
+- Test: `themes/hyperpress-foundation/tests/integration/NggalleryTemplatesTest.php` (extend), `themes/hyperpress-foundation/tests/integration/NggalleryImageBrowserTest.php` (extend)
+
+**Interfaces:**
+
+- Consumes: the filter `hyperpress_nextgen_avif_url`.
+- Produces: `hyperpress_nextgen_avif_url( string $url ): string` returns `(string) apply_filters( 'hyperpress_nextgen_avif_url', '', $url )`. Template rules: when the filter returns a URL for the thumbnail (`$image->thumbnailURL`, album `previewurl`), the `<img>` is wrapped as `<picture><source type="image/avif" srcset="AVIF"><img …unchanged…></picture>`; when it returns a URL for the original (`$image->imageURL`, album `previewpic_fullsized_url`, image-browser image), the anchor gets `data-avif="AVIF"`; both decisions are independent; with `''` the markup is byte-identical to today's. The image browser's `wp_kses_post()` call must allow `picture` and `source` (`type`, `srcset`) for that output.
+
+- [ ] **Step 1: Write failing tests** (a filter callback added in the test, no plugin needed): `test_grid_wraps_the_thumbnail_in_picture_when_a_sidecar_exists`, `test_grid_adds_data_avif_to_the_anchor_for_the_original`, `test_grid_thumb_sidecar_without_original_sidecar_has_picture_but_no_data_avif`, `test_grid_original_sidecar_without_thumb_sidecar_has_data_avif_but_no_picture`, `test_grid_output_is_unchanged_without_the_filter` (compare to the pre-change render stored in the test), `test_hidden_lightbox_anchors_get_data_avif`, `test_album_compact_preview_gets_picture_and_data_avif_in_lightbox_mode`, `test_album_compact_unchanged_without_the_filter`, `test_image_browser_keeps_picture_and_data_avif_through_kses`.
+- [ ] **Step 2: Run to verify failure.** Run (from the theme dir): `docker compose run --rm php composer test:integration -- --filter 'Nggallery'`. Expected: FAIL.
+- [ ] **Step 3: Implement** the helper and the three template changes. In `gallery-grid.php` use the existing `WP_HTML_Tag_Processor` (`set_attribute( 'data-avif', … )`); keep `GalleryImage::attributes`, `alt` and `size` inside the `<img>`.
+- [ ] **Step 4: Run the theme suite twice,** with and without the extracted plugins: `docker compose run --rm php composer test:integration` and `HYPERPRESS_TEST_WITHOUT_EXTRACTED=1 docker compose run --rm php composer test:integration`, then `composer lint`. Expected: PASS, 0 violations.
+- [ ] **Step 5: Update the two `AGENTS.md` files,** then commit (`feat(theme): emit picture and data-avif for nextgen images when a sidecar exists`), with this plan.
+
+### Task 7: Lightbox swap script
+
+**Files:**
+
+- Create: `plugins/hyperpress-media/assets/nextgen-avif.js`, `plugins/hyperpress-media/src/NextGen/AvifLightbox.php`
+- Modify: `plugins/hyperpress-media/src/Plugin.php` (register `AvifLightbox` inside the NextGEN block)
+- Create: `plugins/tests/integration/Media/AvifLightboxTest.php`
+
+**Interfaces:**
+
+- Produces: `AvifLightbox::register(): void` (front end only, on `wp_enqueue_scripts`: enqueues the handle `hyperpress-media-nextgen-avif`, in the footer, with `defer`, version from the file's `filemtime`). Filter `hyperpress_media_nextgen_avif_lightbox` (bool, default true) to disable it. The script, for every `a[data-avif]`, sets `href` to its `data-avif` value (and `data-src` and `data-fullsize` too when they exist and equal the old `href`) only after AVIF support is confirmed: first by checking that some page image's `currentSrc` ends in `.avif`, otherwise by decoding a tiny embedded AVIF test image (`Image` `onload`/`onerror`). It does nothing otherwise.
+
+- [ ] **Step 1: Write failing tests:** `test_script_is_enqueued_on_the_front_end_in_the_footer`, `test_script_is_not_enqueued_in_wp_admin`, `test_the_filter_disables_the_script`.
+- [ ] **Step 2: Run to verify failure,** implement the class and the script, then run `docker compose run --rm php composer test:integration -- --filter AvifLightboxTest && docker compose run --rm php composer lint`. Expected: PASS.
+- [ ] **Step 3: Confirm the swap point against NextGEN 4.6.2 on the local hyperalumni site** (Task 4's install): open a gallery with the SimpleLightbox effect, check in the browser's network panel that the lightbox requests the `.avif` file after the swap and that it still works with the swap disabled. If the lightbox reads its source at initialization, before this script runs, change the script's timing or the attributes it rewrites; record the finding in "Outcome / execution notes".
+- [ ] **Step 4: Commit** (`feat(media): swap nextgen lightbox sources to avif when supported`), with this plan.
+
+### Task 8: End-to-end check and rollout notes
+
+**Files:**
+
+- Modify: `docs/superpowers/plans/2026-12-01-plugins-nextgen-avif.md` (execution notes, status banner), `docs/superpowers/specs/2026-12-01-plugins-nextgen-avif-design.md` (if Step 1 contradicts it)
+
+- [ ] **Step 1: Check in a browser on the local hyperalumni site** (http://localhost:3080, use the in-app browser): a gallery grid, an album with lightbox previews and the image browser show AVIF in the network panel; deleting one `.avif` file makes only that image fall back to JPEG; `touch`ing a source JPEG makes its sidecar stale and the page falls back.
+- [ ] **Step 2: Run everything.** From the repo root: `pnpm exec nx run-many -t lint-js lint-css lint-php lint` and the plugin and theme PHP suites. Expected: all pass.
+- [ ] **Step 3: Write the rollout runbook** into the execution notes: deploy the plugin and theme; on hyperalumni first (493 images) run `wp hyperpress-media nextgen-avif --dry-run`, then the real run as the site user (not root) under `nice` in tmux, then `wp runcache purge` (read `wp help runcache purge` first); verify in the browser; repeat on hyperonline (10,650 images, expect hours). Add the status banner to this plan.
+- [ ] **Step 4: Commit** (`docs(plans): complete nextgen avif plan`), with the spec if it changed.
+
+---
+
+## Outcome / execution notes
+
+(To be filled in during execution: tuning result and sample set, the NextGEN hook names and file layout found in Task 4, the lightbox swap-point finding, and the rollout runbook.)
