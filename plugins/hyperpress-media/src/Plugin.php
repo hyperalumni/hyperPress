@@ -17,6 +17,8 @@ final class Plugin {
 			NextGen\Breadcrumbs::register();
 			NextGen\AutoConvert::register();
 			if ( defined( 'WP_CLI' ) && WP_CLI ) {
+				// A described namespace parent; WP-CLI would otherwise list `hyperpress-media` with an empty description.
+				\WP_CLI::add_command( 'hyperpress-media', NextGen\CliNamespace::class );
 				\WP_CLI::add_command( 'hyperpress-media nextgen-avif', NextGen\BackfillCommand::class );
 			}
 		}
