@@ -49,14 +49,14 @@ Each line is pinned by a test in the task named in brackets.
 
 - Produces: a `php` Compose image where `function_exists( 'imageavif' )` and `extension_loaded( 'exif' )` are true (Tasks 2 to 5 and the tuning step depend on it).
 
-- [ ] **Step 1: Extend `plugins/Dockerfile`:** install `libavif-dev libjpeg-dev libpng-dev libwebp-dev` with the existing apt line, then `docker-php-ext-configure gd --with-avif --with-jpeg --with-webp` and `docker-php-ext-install gd exif` (keep `mysqli intl`).
-- [ ] **Step 2: Rebuild and verify.**
+- [x] **Step 1: Extend `plugins/Dockerfile`:** install `libavif-dev libjpeg-dev libpng-dev libwebp-dev` with the existing apt line, then `docker-php-ext-configure gd --with-avif --with-jpeg --with-webp` and `docker-php-ext-install gd exif` (keep `mysqli intl`).
+- [x] **Step 2: Rebuild and verify.**
       Run (from `plugins/`): `docker compose build php && docker compose run --rm php php -r 'var_dump(function_exists("imageavif"), extension_loaded("exif"));'`
       Expected: `bool(true)` twice.
-- [ ] **Step 3: Run the existing suites to confirm nothing regressed.**
+- [x] **Step 3: Run the existing suites to confirm nothing regressed.**
       Run: `docker compose run --rm php composer test:unit && docker compose run --rm php composer test:integration`
       Expected: both pass.
-- [ ] **Step 4: Commit** `git add plugins/Dockerfile docs/superpowers/plans/2026-12-01-plugins-nextgen-avif.md`, then `git commit -m "build(plugins): add gd with avif and exif to the tooling image" -- plugins/Dockerfile docs/superpowers/plans/2026-12-01-plugins-nextgen-avif.md`.
+- [x] **Step 4: Commit** `git add plugins/Dockerfile docs/superpowers/plans/2026-12-01-plugins-nextgen-avif.md`, then `git commit -m "build(plugins): add gd with avif and exif to the tooling image" -- plugins/Dockerfile docs/superpowers/plans/2026-12-01-plugins-nextgen-avif.md`.
 
 ### Task 2: Quality tuning, `AvifEncoder` and `AvifSidecars`
 
