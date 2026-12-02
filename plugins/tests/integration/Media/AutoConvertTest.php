@@ -39,6 +39,7 @@ final class AutoConvertTest extends WP_UnitTestCase {
 
 		add_filter( 'hyperpress_media_nextgen_avif_encoder', array( $this, 'fake_encoder_filter' ) );
 		AutoConvert::register();
+		AutoConvert::reset_budget();
 		SidecarLookup::reset();
 	}
 
@@ -47,6 +48,9 @@ final class AutoConvertTest extends WP_UnitTestCase {
 		remove_action( 'ngg_recovered_image', array( AutoConvert::class, 'on_recovered' ) );
 		remove_action( 'ngg_delete_picture', array( AutoConvert::class, 'on_deleted' ), 10 );
 		remove_filter( 'hyperpress_media_nextgen_avif_encoder', array( $this, 'fake_encoder_filter' ) );
+		remove_all_filters( 'hyperpress_media_nextgen_avif_request_limit' );
+		remove_all_filters( 'hyperpress_media_nextgen_avif_time_budget' );
+		AutoConvert::reset_budget();
 		$this->remove_dir( $this->dir );
 		SidecarLookup::reset();
 		parent::tear_down();
@@ -158,18 +162,111 @@ final class AutoConvertTest extends WP_UnitTestCase {
 		$this->assertFileDoesNotExist( $inner . '.avif' );
 	}
 
-	public function test_an_array_image_is_accepted(): void {
+	public function test_the_legacy_array_payload_is_accepted(): void {
 		$original = $this->source( 'a.jpg' );
 
+		// The shape of nggAdmin::add_Images(): the thumbnail does not exist yet, so only the original is converted.
 		do_action(
 			'ngg_added_new_image',
 			array(
+				'id'        => 5,
+				'filename'  => 'a.jpg',
+				'galleryID' => $this->gallery_id,
+			)
+		);
+
+		$this->assertFileExists( $original . '.avif' );
+	}
+
+	public function test_an_object_image_with_galleryid_and_filename_is_accepted(): void {
+		$original = $this->source( 'a.jpg' );
+		$thumb    = $this->source( 'thumbs/thumbs_a.jpg' );
+
+		do_action(
+			'ngg_added_new_image',
+			(object) array(
 				'galleryid' => (string) $this->gallery_id,
 				'filename'  => 'a.jpg',
 			)
 		);
 
 		$this->assertFileExists( $original . '.avif' );
+		$this->assertFileExists( $thumb . '.avif' );
+	}
+
+	public function test_only_the_first_ten_images_of_a_request_are_converted(): void {
+		$originals = array();
+		for ( $i = 1; $i <= 11; $i++ ) {
+			$originals[ $i ] = $this->source( "p{$i}.jpg" );
+			do_action( 'ngg_added_new_image', $this->image( "p{$i}.jpg" ) );
+		}
+
+		for ( $i = 1; $i <= 10; $i++ ) {
+			$this->assertFileExists( $originals[ $i ] . '.avif', "Image {$i} is inside the budget." );
+		}
+		$this->assertFileDoesNotExist( $originals[11] . '.avif', 'The 11th image is left to the backfill.' );
+
+		AutoConvert::reset_budget();
+		do_action( 'ngg_added_new_image', $this->image( 'p11.jpg' ) );
+		$this->assertFileExists( $originals[11] . '.avif', 'A new request starts a new budget.' );
+	}
+
+	public function test_the_request_limit_filter_changes_the_cap(): void {
+		add_filter( 'hyperpress_media_nextgen_avif_request_limit', static fn(): int => 2 );
+		$files = array();
+		foreach ( array( 'a', 'b', 'c' ) as $name ) {
+			$files[ $name ] = $this->source( "{$name}.jpg" );
+			do_action( 'ngg_added_new_image', $this->image( "{$name}.jpg" ) );
+		}
+
+		$this->assertFileExists( $files['a'] . '.avif' );
+		$this->assertFileExists( $files['b'] . '.avif' );
+		$this->assertFileDoesNotExist( $files['c'] . '.avif' );
+	}
+
+	public function test_recovered_images_use_the_same_budget(): void {
+		add_filter( 'hyperpress_media_nextgen_avif_request_limit', static fn(): int => 1 );
+		$a = $this->source( 'a.jpg' );
+		$b = $this->source( 'b.jpg' );
+
+		do_action( 'ngg_added_new_image', $this->image( 'a.jpg' ) );
+		do_action( 'ngg_recovered_image', $this->image( 'b.jpg' ) );
+
+		$this->assertFileExists( $a . '.avif' );
+		$this->assertFileDoesNotExist( $b . '.avif' );
+	}
+
+	public function test_a_spent_time_budget_skips_conversion(): void {
+		add_filter( 'hyperpress_media_nextgen_avif_time_budget', static fn(): float => 0.000001 );
+		$original = $this->source( 'a.jpg' );
+
+		do_action( 'ngg_added_new_image', $this->image( 'a.jpg' ) );
+
+		$this->assertFileDoesNotExist( $original . '.avif' );
+	}
+
+	public function test_a_time_budget_of_zero_means_no_time_guard(): void {
+		add_filter( 'hyperpress_media_nextgen_avif_time_budget', static fn(): float => 0.0 );
+		$original = $this->source( 'a.jpg' );
+
+		do_action( 'ngg_added_new_image', $this->image( 'a.jpg' ) );
+
+		$this->assertFileExists( $original . '.avif' );
+	}
+
+	public function test_deleting_is_never_budgeted(): void {
+		add_filter( 'hyperpress_media_nextgen_avif_request_limit', static fn(): int => 1 );
+		add_filter( 'hyperpress_media_nextgen_avif_time_budget', static fn(): float => 0.000001 );
+		$a = $this->source( 'a.jpg' );
+		$b = $this->source( 'b.jpg' );
+		touch( $a . '.avif' );
+		touch( $b . '.avif' );
+
+		do_action( 'ngg_delete_picture', 1, $this->image( 'a.jpg' ) );
+		do_action( 'ngg_delete_picture', 2, $this->image( 'b.jpg' ) );
+
+		$this->assertFileDoesNotExist( $a . '.avif' );
+		$this->assertFileDoesNotExist( $b . '.avif' );
 	}
 
 	public function test_a_throwing_converter_does_not_break_the_hook(): void {

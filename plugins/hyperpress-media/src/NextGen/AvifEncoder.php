@@ -6,7 +6,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Encodes a JPEG, PNG or WebP file as AVIF with GD.
  *
- * The EXIF Orientation of a JPEG is applied to the pixels, because the AVIF carries no EXIF and browsers would otherwise show it sideways. PNG transparency is kept.
+ * The EXIF Orientation of a JPEG is applied to the pixels, because the AVIF carries no EXIF and browsers would otherwise show it sideways. A JPEG is not encoded at all when `exif_read_data()` is missing. PNG transparency is kept.
  */
 final class AvifEncoder {
 
@@ -59,6 +59,11 @@ final class AvifEncoder {
 			return false;
 		}
 
+		// Without exif support the orientation cannot be read, and a sideways AVIF next to a JPEG that displays upright is worse than none.
+		if ( IMAGETYPE_JPEG === $info[2] && ! self::can_read_orientation() ) {
+			return false;
+		}
+
 		// Read before decoding: a rotation or flip needs a second copy of the bitmap.
 		$orientation = IMAGETYPE_JPEG === $info[2] ? self::orientation( $source ) : 1;
 		if ( ! self::fits_in_memory( (int) $info[0], (int) $info[1], $orientation > 1, self::memory_limit(), memory_get_usage() ) ) {
@@ -98,6 +103,15 @@ final class AvifEncoder {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether a JPEG's EXIF Orientation can be read.
+	 *
+	 * The filter `hyperpress_media_nextgen_avif_has_exif` (default: whether `exif_read_data()` exists) exists so a test can force false; a site should not need it.
+	 */
+	private static function can_read_orientation(): bool {
+		return (bool) apply_filters( 'hyperpress_media_nextgen_avif_has_exif', function_exists( 'exif_read_data' ) ) && function_exists( 'exif_read_data' );
 	}
 
 	/**

@@ -20,6 +20,7 @@ final class AvifEncoderTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
+		remove_all_filters( 'hyperpress_media_nextgen_avif_has_exif' );
 		foreach ( $this->temp_files as $file ) {
 			if ( file_exists( $file ) ) {
 				wp_delete_file( $file );
@@ -55,6 +56,28 @@ final class AvifEncoderTest extends WP_UnitTestCase {
 		$this->assertSame( 8, $info[1] );
 		$decoded = imagecreatefromavif( $dest );
 		$this->assertNotFalse( $decoded );
+	}
+
+	public function test_a_jpeg_is_not_encoded_without_exif_support_but_a_png_and_a_webp_are(): void {
+		add_filter( 'hyperpress_media_nextgen_avif_has_exif', '__return_false' );
+		$image = imagecreatetruecolor( 16, 8 );
+		imagefill( $image, 0, 0, (int) imagecolorallocate( $image, 200, 30, 30 ) );
+
+		$jpeg = $this->temp( '.jpg' );
+		imagejpeg( $image, $jpeg );
+		$jpeg_dest = $this->temp( '.avif' );
+		$this->assertFalse( AvifEncoder::encode( $jpeg, $jpeg_dest, AvifEncoder::DEFAULT_QUALITY, AvifEncoder::DEFAULT_SPEED ) );
+		$this->assertFileDoesNotExist( $jpeg_dest );
+
+		$png = $this->temp( '.png' );
+		imagepng( $image, $png );
+		$png_dest = $this->temp( '.avif' );
+		$this->assertTrue( AvifEncoder::encode( $png, $png_dest, AvifEncoder::DEFAULT_QUALITY, AvifEncoder::DEFAULT_SPEED ) );
+
+		$webp = $this->temp( '.webp' );
+		imagewebp( $image, $webp );
+		$webp_dest = $this->temp( '.avif' );
+		$this->assertTrue( AvifEncoder::encode( $webp, $webp_dest, AvifEncoder::DEFAULT_QUALITY, AvifEncoder::DEFAULT_SPEED ) );
 	}
 
 	public function test_exif_orientation_6_swaps_width_and_height(): void {
