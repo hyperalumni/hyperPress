@@ -19,7 +19,7 @@ final class BackfillCommand {
 	 * : Only this gallery.
 	 *
 	 * [--limit=<n>]
-	 * : Stop after n images that needed work. Fresh images do not count.
+	 * : Stop after n images that needed work. Fresh images do not count, failed images do (so an image that keeps failing uses up the limit). A run cut by the limit skips that gallery's thumbs and cache files and the prune for later galleries.
 	 *
 	 * [--dry-run]
 	 * : Count what would be created and pruned without writing or deleting anything.

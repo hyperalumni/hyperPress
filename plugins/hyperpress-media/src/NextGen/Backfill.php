@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * For each gallery, in ascending id order, it handles: the file of every `ngg_pictures` row (ascending `pid`), then, once all the gallery's images were handled, every JPEG/PNG/WebP file in `thumbs/` and `cache/` (generated sizes such as album previews have no creation hook). Folders are read without recursion and a missing folder is skipped quietly.
  *
- * The run is resumable because fresh sidecars are skipped. The `limit` option counts the images that needed work (created, larger or failed): fresh images do not use it up, so repeating the same command keeps moving forward. A gallery cut short by the limit skips its `thumbs/` and `cache/` files, and so does every later gallery.
+ * The run is resumable because fresh sidecars are skipped. The `limit` option counts the images that needed work (created, larger or failed): fresh images do not use it up, so repeating the same command keeps moving forward. Failed images count toward the limit too, so an image that keeps failing uses up part of every limited run. A run cut by the limit skips that gallery's `thumbs/` and `cache/` files and stops, so later galleries get no conversion and no prune (the gallery that was cut still gets its prune).
  *
  * Options: `gallery` (id or slug), `limit` (int), `dry_run` (writes and deletes nothing, never encodes: a source with no fresh sidecar counts as created), `prune`, `force` (encode again even when fresh).
  *
