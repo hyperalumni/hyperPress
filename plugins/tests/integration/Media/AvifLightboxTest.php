@@ -53,4 +53,12 @@ class AvifLightboxTest extends WP_UnitTestCase {
 		$this->assertFileExists( $file );
 		$this->assertStringContainsString( 'data-avif', (string) file_get_contents( $file ) );
 	}
+
+	public function test_the_script_restores_the_jpeg_when_an_avif_fails_to_load(): void {
+		$source = (string) file_get_contents( dirname( __DIR__, 3 ) . '/hyperpress-media/assets/nextgen-avif.js' );
+
+		// Error events do not bubble, so the listener must be registered for the capture phase.
+		$this->assertMatchesRegularExpression( "/addEventListener\\(\\s*'error',\\s*onError,\\s*true\\s*\\)/", $source );
+		$this->assertStringContainsString( 'data-avif-failed', $source );
+	}
 }
