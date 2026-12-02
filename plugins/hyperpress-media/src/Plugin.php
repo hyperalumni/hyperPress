@@ -16,6 +16,7 @@ final class Plugin {
 		if ( class_exists( 'Imagely\NGG\DataMappers\Album' ) ) {
 			NextGen\Breadcrumbs::register();
 			NextGen\AutoConvert::register();
+			NextGen\AvifLightbox::register();
 			if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				// A described namespace parent; WP-CLI would otherwise list `hyperpress-media` with an empty description.
 				\WP_CLI::add_command( 'hyperpress-media', NextGen\CliNamespace::class );
