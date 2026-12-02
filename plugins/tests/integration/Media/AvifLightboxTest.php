@@ -61,4 +61,15 @@ class AvifLightboxTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( "/addEventListener\\(\\s*'error',\\s*onError,\\s*true\\s*\\)/", $source );
 		$this->assertStringContainsString( 'data-avif-failed', $source );
 	}
+
+	public function test_the_script_repairs_a_picture_whose_avif_source_fails(): void {
+		$source = (string) file_get_contents( dirname( __DIR__, 3 ) . '/hyperpress-media/assets/nextgen-avif.js' );
+
+		$this->assertStringContainsString( "'PICTURE'", $source );
+		$this->assertStringContainsString( 'image/avif', $source );
+		$this->assertStringContainsString( 'function repairPicture', $source );
+		// The startup sweep runs on its own, not only after AVIF support was detected.
+		$this->assertStringContainsString( 'function sweepPictures', $source );
+		$this->assertMatchesRegularExpression( '/function init\\(\\)\\s*\\{\\s*sweepPictures\\(\\);/', $source );
+	}
 }

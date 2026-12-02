@@ -109,6 +109,54 @@
     });
   }
 
+  // True when a URL (query string and fragment ignored) names an .avif file.
+  function isAvifUrl(url) {
+    return !!url && /\.avif$/i.test(url.split('#')[0].split('?')[0]);
+  }
+
+  // A <picture> whose selected AVIF <source> failed leaves a broken <img>: the browser does not fall
+  // back to the <img src>. Drop the AVIF sources and reload, so source selection picks the JPEG.
+  function repairPicture(img) {
+    var picture = img.parentNode;
+    var sources;
+    var type;
+    var src;
+    var i;
+    if (
+      !picture ||
+      picture.nodeType !== 1 ||
+      picture.tagName !== 'PICTURE' ||
+      img.hasAttribute(FAILED_ATTR) ||
+      !isAvifUrl(img.currentSrc)
+    ) {
+      return false;
+    }
+    img.setAttribute(FAILED_ATTR, '1');
+    sources = Array.prototype.slice.call(picture.querySelectorAll('source'));
+    for (i = 0; i < sources.length; i++) {
+      type = (sources[i].getAttribute('type') || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+      if (type === 'image/avif' && sources[i].parentNode === picture) {
+        picture.removeChild(sources[i]);
+      }
+    }
+    src = img.getAttribute('src');
+    if (src) {
+      img.src = src;
+    }
+    return true;
+  }
+
+  // Images can fail before this deferred script runs, so look once at the ones that already did.
+  function sweepPictures() {
+    var images = document.querySelectorAll('picture img');
+    var i;
+    for (i = 0; i < images.length; i++) {
+      if (images[i].complete && images[i].naturalWidth === 0) {
+        repairPicture(images[i]);
+      }
+    }
+  }
+
   // Error events do not bubble, so this listener runs in the capture phase.
   function onError(event) {
     var img = event.target;
@@ -116,7 +164,10 @@
     var failedSrc;
     var jpeg = null;
     var i;
-    if (!img || img.nodeType !== 1 || img.tagName !== 'IMG' || !img.src) {
+    if (!img || img.nodeType !== 1 || img.tagName !== 'IMG') {
+      return;
+    }
+    if (repairPicture(img) || !img.src) {
       return;
     }
     failedSrc = img.src;
@@ -187,9 +238,14 @@
   document.addEventListener('click', onClick, true);
   document.addEventListener('error', onError, true);
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start);
-  } else {
+  function init() {
+    sweepPictures();
     start();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
   }
 })();
