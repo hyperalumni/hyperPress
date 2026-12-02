@@ -14,7 +14,7 @@ Part of the hyperPress monorepo (`themes/hyperpress-foundation/`); the root `../
 - `pnpm phpcs` / `pnpm phpcbf`: PHPCS via `codesniffer.ruleset.xml` (WordPress standard, many exclusions)
 - `pnpm package`: build, then write `packaged/hyperPress-<version>-<yyyy-mm-dd>.zip` (`<version>` is the nearest version tag, see Versioning; same-day runs overwrite). Every entry sits in a `hyperPress/` wrapper folder, so the zip is for WordPress admin upload only (it installs to `wp-content/themes/hyperPress/` whatever the zip is called; do not unzip it into `themes/`). Dev files are excluded via `PATHS.package`; a local `config.yml` replaces that list, so keep it in sync
 - `pnpm test:node`: node tests for the packaging helper (`gulp/package-version.mjs`, tests in `tests/node/`)
-- PHP tooling runs in Docker from this dir (never composer on the host): `docker compose run --rm php composer lint|test:unit|test:integration`. Set `HYPERPRESS_TEST_WITHOUT_EXTRACTED=1` to run the integration suite without hyperpress-shortcode and hyperpress-media. `lint` is gating (0 violations); security findings carry `// phpcs:ignore ... -- theme audit` comments.
+- PHP tooling runs in Docker from this dir (never composer on the host): `docker compose run --rm php composer lint|test:unit|test:integration`. To run the integration suite without hyperpress-shortcode and hyperpress-media, pass the variable into the container: `docker compose run -e HYPERPRESS_TEST_WITHOUT_EXTRACTED=1 --rm php composer test:integration` (a shell prefix is not forwarded). `lint` is gating (0 violations); security findings carry `// phpcs:ignore ... -- theme audit` comments.
 
 ## Versioning
 

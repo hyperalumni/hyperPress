@@ -77,8 +77,15 @@ NextGEN Gallery serves JPEG originals and thumbnails. Serve AVIF to browsers tha
 - After the backfill, purge the page cache if one exists (see the open question below).
 - File ownership: the converter gives each sidecar the source file's mode and, when running with enough privilege, its owner. The backfill is run as the site user, not root, so the web process can later replace or delete the files. This is part of the CLI's documentation and a check at start-up (it refuses to run as root without `--allow-root`).
 - Gallery path: the lookup maps a URL to a path through the content URL and directory, and requires the result to be a regular file with an image extension inside `WP_CONTENT_DIR`. It does not hardcode `wp-content/gallery`, so a relocated NextGEN gallery path still works.
-- Conversion on upload runs in the same request (NextGEN uploads are one image per request, so one encode each). Every failure is caught, logged and ignored, so an upload never fails because of AVIF. Anything missed is picked up by re-running the idempotent backfill, which can also be scheduled.
+- Conversion on upload runs in the same request. NextGEN imports (ZIP, folder, `copy_images()`, the legacy `add_Images()`) fire `ngg_added_new_image` once per file in one request, so this is bounded (see "Decisions after the final review"). Every failure is caught, logged and ignored, so an upload never fails because of AVIF. Anything missed is picked up by re-running the idempotent backfill, which can also be scheduled.
 - Supported NextGEN: target 4.6.2. If a hook is missing in another version, automatic conversion is skipped and the backfill remains the way to convert.
+
+## Decisions after the final review
+
+- Cache-buster: the sidecar URL is `<image URL without its query>.avif?ver=<source mtime>`. The source mtime equals the fresh sidecar's by construction, so a re-encoded sidecar gets a new URL and no browser or proxy keeps serving the old AVIF.
+- Bounded in-request conversion: NextGEN fires `ngg_added_new_image` once per file inside the loops of ZIP and folder imports and `copy_images()` (and the legacy `add_Images()` passes an array with `galleryID` and creates thumbnails later). One request therefore converts at most 10 images (filter `hyperpress_media_nextgen_avif_request_limit`) and stops once 40% of `max_execution_time` has passed (filter `hyperpress_media_nextgen_avif_time_budget`). The rest stay JPEG until the idempotent backfill converts them; deleting is never budgeted.
+- Picture-aware repair: when an AVIF `<source>` of a `<picture>` fails, the browser does not fall back to the `<img src>` and shows a broken image. The lightbox script listens for the `error`, removes the AVIF sources of that `<picture>` and reloads the image, and sweeps once at start-up for images that failed before the script ran. Anchors whose AVIF fails get the JPEG back, as before.
+- EXIF guard: a JPEG is never encoded when `exif_read_data()` is missing, because the AVIF would then ignore the orientation and show sideways next to a JPEG that displays upright.
 
 ## Answers from the site owner (hyperonline production)
 
