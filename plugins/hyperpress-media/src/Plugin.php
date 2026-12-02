@@ -15,6 +15,7 @@ final class Plugin {
 		// NextGen Gallery is an optional third-party plugin.
 		if ( class_exists( 'Imagely\NGG\DataMappers\Album' ) ) {
 			NextGen\Breadcrumbs::register();
+			NextGen\AutoConvert::register();
 		}
 	}
 }
