@@ -149,7 +149,7 @@ Each line is pinned by a test in the task named in brackets.
 
 **Files:**
 
-- Modify: `themes/hyperpress-foundation/library/helpers.php` (add `hyperpress_nextgen_avif_url( string $url ): string`)
+- Modify: `themes/hyperpress-foundation/library/helpers.php` (add `hyperpress_nextgen_avif_url( $url ): string`, untyped: the templates pass NextGEN properties that can be null)
 - Modify: `themes/hyperpress-foundation/template-parts/nextgen/gallery-grid.php:49-70, 83-92`, `themes/hyperpress-foundation/nggallery/album-compact.php:53-67`, `themes/hyperpress-foundation/template-parts/nextgen/imagebrowser.php:28-45`
 - Modify: `themes/hyperpress-foundation/AGENTS.md` (add the filter to the extension-point list), `plugins/AGENTS.md` (note the sidecars, filter and CLI under the NextGEN conventions)
 - Test: `themes/hyperpress-foundation/tests/integration/NggalleryTemplatesTest.php` (extend), `themes/hyperpress-foundation/tests/integration/NggalleryImageBrowserTest.php` (extend)
@@ -157,7 +157,7 @@ Each line is pinned by a test in the task named in brackets.
 **Interfaces:**
 
 - Consumes: the filter `hyperpress_nextgen_avif_url`.
-- Produces: `hyperpress_nextgen_avif_url( string $url ): string` returns `(string) apply_filters( 'hyperpress_nextgen_avif_url', '', $url )`. Template rules: when the filter returns a URL for the thumbnail (`$image->thumbnailURL`, album `previewurl`), the `<img>` is wrapped as `<picture><source type="image/avif" srcset="AVIF"><img …unchanged…></picture>`; when it returns a URL for the original (`$image->imageURL`, album `previewpic_fullsized_url`, image-browser image), the anchor gets `data-avif="AVIF"`; both decisions are independent; with `''` the markup is byte-identical to today's. The image browser's `wp_kses_post()` call must allow `picture` and `source` (`type`, `srcset`) for that output.
+- Produces: `hyperpress_nextgen_avif_url( $url ): string` (untyped: the templates pass NextGEN properties that can be null) returns `(string) apply_filters( 'hyperpress_nextgen_avif_url', '', $url )`. Template rules: when the filter returns a URL for the thumbnail (`$image->thumbnailURL`, album `previewurl`), the `<img>` is wrapped as `<picture><source type="image/avif" srcset="AVIF"><img …unchanged…></picture>`; when it returns a URL for the original (`$image->imageURL`, album `previewpic_fullsized_url`, image-browser image), the anchor gets `data-avif="AVIF"`; both decisions are independent; with `''` the markup is byte-identical to today's. The image browser's `wp_kses_post()` call must allow `picture` and `source` (`type`, `srcset`) for that output.
 
 - [x] **Step 1: Write failing tests** (a filter callback added in the test, no plugin needed): `test_grid_wraps_the_thumbnail_in_picture_when_a_sidecar_exists`, `test_grid_adds_data_avif_to_the_anchor_for_the_original`, `test_grid_thumb_sidecar_without_original_sidecar_has_picture_but_no_data_avif`, `test_grid_original_sidecar_without_thumb_sidecar_has_data_avif_but_no_picture`, `test_grid_output_is_unchanged_without_the_filter` (compare to the pre-change render stored in the test), `test_hidden_lightbox_anchors_get_data_avif`, `test_album_compact_preview_gets_picture_and_data_avif_in_lightbox_mode`, `test_album_compact_unchanged_without_the_filter`, `test_image_browser_keeps_picture_and_data_avif_through_kses`.
 - [x] **Step 2: Run to verify failure.** Run (from the theme dir): `docker compose run --rm php composer test:integration -- --filter 'Nggallery'`. Expected: FAIL.

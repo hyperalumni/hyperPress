@@ -12,6 +12,7 @@ final class NggalleryImageBrowserTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		remove_all_filters( 'hyperpress_nextgen_avif_url' );
+		remove_all_filters( 'wp_kses_allowed_html' );
 		parent::tear_down();
 	}
 
@@ -252,6 +253,58 @@ final class NggalleryImageBrowserTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<a class="thumbnail">text</a>', $html );
 		$this->assertStringNotContainsString( 'data-avif', $html );
 		$this->assertStringNotContainsString( 'picture', $html );
+	}
+
+	public function test_an_img_with_a_raw_greater_than_sign_in_an_attribute_is_not_wrapped(): void {
+		add_filter( 'hyperpress_nextgen_avif_url', static fn( $avif, $url ) => 'https://example.test/photo-42.jpg' === $url ? 'https://example.test/photo-42.jpg.avif' : $avif, 10, 2 );
+		$link = '<a href="https://example.test/full-42.jpg" title="a > b"><img alt="Goal > celebration" src="https://example.test/photo-42.jpg"></a>';
+
+		$this->assertSame( $link, hyperpress_nextgen_avif_link( $link ) );
+
+		$html = $this->render( 'imagebrowser.php', $this->vars( array( 'image' => $this->image( array( 'href_link' => $link ) ) ) ) );
+
+		$this->assertStringNotContainsString( 'picture', $html );
+		$this->assertStringNotContainsString( 'avif', $html );
+		$this->assertStringContainsString( 'src="https://example.test/photo-42.jpg"', $html );
+	}
+
+	public function test_an_img_like_text_in_an_anchor_attribute_does_not_get_the_wrapper(): void {
+		add_filter( 'hyperpress_nextgen_avif_url', static fn( $avif, $url ) => 'https://example.test/photo-42.jpg' === $url ? 'https://example.test/photo-42.jpg.avif' : $avif, 10, 2 );
+		$link = '<a href="https://example.test/full-42.jpg" title="<img src=\'x.jpg\'>"><img src="https://example.test/photo-42.jpg" alt="A"></a>';
+
+		$this->assertSame( $link, hyperpress_nextgen_avif_link( $link ) );
+	}
+
+	public function test_an_avif_url_that_esc_url_rejects_adds_no_markup(): void {
+		add_filter( 'hyperpress_nextgen_avif_url', static fn() => 'javascript:alert(1)' );
+
+		$this->assertSame( '', hyperpress_nextgen_avif_url( 'https://example.test/a.jpg' ) );
+
+		$html = $this->render( 'imagebrowser.php', $this->vars() );
+
+		$this->assertStringNotContainsString( 'picture', $html );
+		$this->assertStringNotContainsString( 'data-avif', $html );
+		$this->assertStringNotContainsString( 'javascript', $html );
+	}
+
+	public function test_the_kses_source_entry_keeps_the_core_allowances(): void {
+		add_filter(
+			'wp_kses_allowed_html',
+			static function ( $tags, $context ) {
+				if ( 'post' === $context ) {
+					$tags['source']['data-core-kept'] = true;
+				}
+				return $tags;
+			},
+			10,
+			2
+		);
+		$link = '<a href="https://example.test/full-42.jpg"><picture><source data-core-kept="1" type="image/webp" srcset="https://example.test/a.webp"><img src="https://example.test/photo-42.jpg" alt="A"></picture></a>';
+
+		$html = $this->render( 'imagebrowser.php', $this->vars( array( 'image' => $this->image( array( 'href_link' => $link ) ) ) ) );
+
+		$this->assertStringContainsString( 'data-core-kept="1"', $html );
+		$this->assertStringContainsString( 'srcset="https://example.test/a.webp"', $html );
 	}
 
 	public function test_both_templates_render_identical_markup(): void {

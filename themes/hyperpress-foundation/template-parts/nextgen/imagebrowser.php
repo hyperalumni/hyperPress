@@ -40,7 +40,7 @@ use Imagely\NGG\Util\Router;
 	// wp_kses_post() plus the AVIF markup: <picture>, <source> and the anchor's data-avif.
 	$allowed_link_html                   = wp_kses_allowed_html( 'post' );
 	$allowed_link_html['picture']        = array();
-	$allowed_link_html['source']         = array(
+	$allowed_link_html['source']         = ( $allowed_link_html['source'] ?? array() ) + array(
 		'type'   => true,
 		'srcset' => true,
 		'media'  => true,

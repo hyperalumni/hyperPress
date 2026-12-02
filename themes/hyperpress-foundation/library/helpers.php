@@ -59,7 +59,7 @@ function hyperpress_nextgen_ratio( $width, $height ): float {
  * URL of a fresh `<file>.avif` next to the image. Accepts anything (NextGEN properties can be null or non-string).
  *
  * @param mixed $url Image URL.
- * @return string The sidecar URL, or '' when $url is not a non-empty string or the filter returns no string.
+ * @return string The sidecar URL, or '' when $url is not a non-empty string, the filter returns no string, or esc_url() rejects the answer (for example a `javascript:` URL), so no markup is ever built from an unusable URL.
  */
 function hyperpress_nextgen_avif_url( $url ): string {
 	if ( ! is_string( $url ) || '' === $url ) {
@@ -74,13 +74,18 @@ function hyperpress_nextgen_avif_url( $url ): string {
 	 */
 	$avif_url = apply_filters( 'hyperpress_nextgen_avif_url', '', $url );
 
-	return is_string( $avif_url ) ? $avif_url : '';
+	if ( ! is_string( $avif_url ) || '' === esc_url( $avif_url ) ) {
+		return '';
+	}
+
+	return $avif_url;
 }
 
 /**
  * Wrap the first `<img>` of NextGEN's prebuilt image link HTML in a `<picture>` with an AVIF source, and mark the anchor.
  *
- * Nothing changes when the HTML has no `<img>` with a `src` or no anchor with an `href`, or when no sidecar exists.
+ * Nothing changes when the HTML has no `<img>` with a `src` or no anchor with an `href`, or when no sidecar exists, nor
+ * when the `<img>` tag cannot be told apart safely (for example a raw `>` inside an attribute value).
  * The `<picture>` stays inside the anchor; the anchor gets `data-avif` for the original.
  *
  * @param string $html NextGEN's `href_link` HTML (an anchor around an `<img>`).
@@ -110,6 +115,13 @@ function hyperpress_nextgen_avif_link( string $html ): string {
 		return $html;
 	}
 	$tag = $match[0][0];
+
+	// The regex stops at the first `>`, even inside a quoted attribute value. Wrap only when the matched text is
+	// a complete `<img>` tag and it is the very tag the tag processor found; otherwise leave the HTML unchanged.
+	$matched = new WP_HTML_Tag_Processor( $tag );
+	if ( ! $matched->next_tag( 'img' ) || $matched->get_attribute( 'src' ) !== $processor->get_attribute( 'src' ) ) {
+		return $html;
+	}
 
 	return substr_replace(
 		$html,
