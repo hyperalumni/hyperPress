@@ -4,6 +4,16 @@
  * The theme emits `data-avif="<url>"` on an anchor only when a fresh `.avif` sidecar exists.
  * SimpleLightbox keeps the anchor elements and reads `href` each time it opens or navigates,
  * so rewriting `href` early (on load) and again right before a click covers every timing.
+ *
+ * SimpleLightbox only treats a link as a lightbox item when the pathname ends in an extension
+ * from its `fileExt` option (default `png|jpg|jpeg|gif|webp`); for any other link it does not
+ * call `preventDefault()` and the browser follows the link to the file. So this script adds
+ * `avif` through that documented option, by wrapping `jQuery.fn.simpleLightbox` before NextGEN
+ * initializes it (this deferred script runs before jQuery's DOM-ready callbacks). Anchors are
+ * rewritten only when that wrapper is installed (`lightboxReady`); without it (another lightbox
+ * effect, the library not loaded, or the script running too late) nothing is rewritten and
+ * the lightbox keeps working with the JPEG.
+ *
  * The markup `href` stays the JPEG. The script rewrites it only after AVIF support is confirmed,
  * and an `error` listener restores the JPEG (and never swaps that anchor again) if the AVIF
  * fails to load, for example when a stale page cache points at a deleted sidecar.
@@ -18,6 +28,49 @@
 
   // null while unknown, then true or false.
   var supported = null;
+
+  // True once `jQuery.fn.simpleLightbox` accepts `.avif` links (see the header comment).
+  var lightboxReady = false;
+
+  var DEFAULT_FILE_EXT = 'png|jpg|jpeg|gif|webp|avif';
+
+  // Wraps `jQuery.fn.simpleLightbox` so every instance accepts `.avif` links. Returns true when
+  // the wrapper is installed (now or earlier), false when anything prevents it.
+  function installLightboxSupport() {
+    var $ = window.jQuery;
+    var original;
+    var wrapper;
+    try {
+      if (!$ || !$.fn || typeof $.fn.simpleLightbox !== 'function') {
+        return false;
+      }
+      if ($.fn.simpleLightbox.hpAvif === true) {
+        return true;
+      }
+      // After load NextGEN may already hold an instance built with the default `fileExt`.
+      if (document.readyState === 'complete') {
+        return false;
+      }
+      original = $.fn.simpleLightbox;
+      wrapper = function (options) {
+        var copy = $.extend({}, options);
+        var ext = copy.fileExt;
+        if (ext === undefined || ext === null) {
+          copy.fileExt = DEFAULT_FILE_EXT;
+        } else if (typeof ext === 'string' && ext !== '' && !/avif/i.test(ext)) {
+          copy.fileExt = ext + '|avif';
+        }
+        return original.call(this, copy);
+      };
+      wrapper.hpAvif = true;
+      $.fn.simpleLightbox = wrapper;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  lightboxReady = installLightboxSupport();
 
   function pageShowsAvif() {
     var images = document.images;
@@ -74,7 +127,7 @@
   function swap(anchor) {
     var avif = avifOf(anchor);
     var original;
-    if (!avif || anchor.hasAttribute(FAILED_ATTR)) {
+    if (lightboxReady !== true || !avif || anchor.hasAttribute(FAILED_ATTR)) {
       return;
     }
     if (anchor.hasAttribute(JPEG_ATTR)) {
@@ -184,8 +237,12 @@
   }
 
   function swapAll() {
-    var anchors = document.querySelectorAll('a[data-avif]');
+    var anchors;
     var i;
+    if (lightboxReady !== true) {
+      return;
+    }
+    anchors = document.querySelectorAll('a[data-avif]');
     for (i = 0; i < anchors.length; i++) {
       swap(anchors[i]);
     }
@@ -195,6 +252,9 @@
     var rel = anchor.getAttribute('rel');
     var anchors;
     var i;
+    if (lightboxReady !== true) {
+      return;
+    }
     swap(anchor);
     if (!rel) {
       return;
@@ -209,7 +269,7 @@
 
   function onClick(event) {
     var node = event.target;
-    if (supported !== true) {
+    if (supported !== true || lightboxReady !== true) {
       return;
     }
     while (node && node !== document) {

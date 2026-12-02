@@ -62,6 +62,16 @@ class AvifLightboxTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-avif-failed', $source );
 	}
 
+	public function test_the_script_adds_avif_to_simplelightbox_file_ext_before_swapping(): void {
+		$source = (string) file_get_contents( dirname( __DIR__, 3 ) . '/hyperpress-media/assets/nextgen-avif.js' );
+
+		// SimpleLightbox ignores links whose extension is not in `fileExt`, so the script wraps the plugin.
+		$this->assertStringContainsString( 'fileExt', $source );
+		$this->assertStringContainsString( 'simpleLightbox', $source );
+		$this->assertStringContainsString( 'lightboxReady', $source );
+		$this->assertStringContainsString( 'function installLightboxSupport', $source );
+	}
+
 	public function test_the_script_repairs_a_picture_whose_avif_source_fails(): void {
 		$source = (string) file_get_contents( dirname( __DIR__, 3 ) . '/hyperpress-media/assets/nextgen-avif.js' );
 
