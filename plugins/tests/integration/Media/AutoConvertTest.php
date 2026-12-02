@@ -104,6 +104,33 @@ final class AutoConvertTest extends WP_UnitTestCase {
 		$this->assertFileExists( $thumb . '.avif' );
 	}
 
+	public function test_a_new_image_with_a_dash_thumbnail_gets_its_sidecar(): void {
+		$original = $this->source( 'a.jpg' );
+		$thumb    = $this->source( 'thumbs/thumbs-a.jpg' );
+
+		do_action( 'ngg_added_new_image', $this->image( 'a.jpg' ) );
+
+		$this->assertFileExists( $original . '.avif' );
+		$this->assertFileExists( $thumb . '.avif' );
+	}
+
+	public function test_deleting_an_image_removes_the_sidecars_of_both_thumbnail_prefixes(): void {
+		$original = $this->source( 'a.jpg' );
+		$dash     = $this->source( 'thumbs/thumbs-a.jpg' );
+		$under    = $this->source( 'thumbs/thumbs_a.jpg' );
+		$other    = $this->source( 'thumbs/thumbs-b.jpg' );
+		foreach ( array( $original, $dash, $under, $other ) as $file ) {
+			touch( $file . '.avif' );
+		}
+
+		do_action( 'ngg_delete_picture', 1, $this->image( 'a.jpg' ) );
+
+		$this->assertFileDoesNotExist( $original . '.avif' );
+		$this->assertFileDoesNotExist( $dash . '.avif' );
+		$this->assertFileDoesNotExist( $under . '.avif' );
+		$this->assertFileExists( $other . '.avif', 'Another image keeps its sidecar.' );
+	}
+
 	public function test_a_missing_thumbnail_is_skipped_quietly(): void {
 		$original = $this->source( 'a.jpg' );
 

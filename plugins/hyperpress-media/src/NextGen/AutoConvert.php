@@ -47,7 +47,8 @@ final class AutoConvert {
 	public static function on_deleted( $image_id, $image = null ): void {
 		unset( $image_id );
 		try {
-			foreach ( self::files( $image ) as $file ) {
+			// Both thumbnail prefixes: a changed NextGEN setting can leave a thumbnail with the other one.
+			foreach ( self::files( $image, true ) as $file ) {
 				AvifSidecars::remove( $file );
 			}
 		} catch ( \Throwable $e ) {
@@ -77,14 +78,21 @@ final class AutoConvert {
 	/**
 	 * The original and thumbnail paths of an image, or an empty list.
 	 *
-	 * @param mixed $image The NextGEN image.
+	 * @param mixed $image      The NextGEN image.
+	 * @param bool  $all_thumbs Include both thumbnail prefixes instead of the one in use.
 	 * @return list<string>
 	 */
-	private static function files( $image ): array {
+	private static function files( $image, bool $all_thumbs = false ): array {
 		$gallery_id = self::field( $image, 'galleryid' );
 		$filename   = self::field( $image, 'filename' );
 		if ( ! is_numeric( $gallery_id ) || ! is_string( $filename ) ) {
 			return array();
+		}
+
+		if ( $all_thumbs ) {
+			$files = ImageFiles::for_image( (int) $gallery_id, $filename );
+
+			return array() === $files ? array() : array_merge( array( $files['original'] ), ImageFiles::thumb_candidates( (int) $gallery_id, $filename ) );
 		}
 
 		return array_values( ImageFiles::for_image( (int) $gallery_id, $filename ) );

@@ -9,6 +9,25 @@ use WP_UnitTestCase;
  */
 final class ImageFilesTest extends WP_UnitTestCase {
 
+	/**
+	 * Temporary gallery folders to remove.
+	 *
+	 * @var list<string>
+	 */
+	private array $dirs = array();
+
+	public function tear_down(): void {
+		foreach ( $this->dirs as $dir ) {
+			foreach ( glob( $dir . '/thumbs/*' ) ?: array() as $file ) {
+				unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			}
+			rmdir( $dir . '/thumbs' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rmdir_rmdir
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rmdir_rmdir
+		}
+		$this->dirs = array();
+		parent::tear_down();
+	}
+
 	public function set_up(): void {
 		parent::set_up();
 		global $wpdb;
@@ -52,8 +71,58 @@ final class ImageFilesTest extends WP_UnitTestCase {
 				'original' => $root . '/a b.jpg',
 				'thumb'    => $root . '/thumbs/thumbs_a b.jpg',
 			),
-			ImageFiles::for_image( $id, 'a b.jpg' )
+			ImageFiles::for_image( $id, 'a b.jpg' ),
+			'Neither thumbnail exists: the legacy name.'
 		);
+	}
+
+	/**
+	 * Makes a gallery folder under WP_CONTENT_DIR with the given thumbnail files, and returns its id and absolute path.
+	 *
+	 * @param list<string> $thumbs File names inside thumbs/.
+	 * @return array{int,string}
+	 */
+	private function gallery_with_thumbs( array $thumbs ): array {
+		$dir = WP_CONTENT_DIR . '/hp-imagefiles-test-' . bin2hex( random_bytes( 4 ) );
+		mkdir( $dir . '/thumbs', 0777, true );
+		foreach ( $thumbs as $thumb ) {
+			file_put_contents( $dir . '/thumbs/' . $thumb, 'x' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+		$this->dirs[] = $dir;
+
+		return array( $this->gallery( trim( substr( $dir, strlen( ABSPATH ) ), '/' ) . '/' ), $dir );
+	}
+
+	public function test_for_image_returns_the_dash_thumbnail_when_only_it_exists(): void {
+		list( $id, $dir ) = $this->gallery_with_thumbs( array( 'thumbs-a.jpg' ) );
+
+		$this->assertSame( $dir . '/thumbs/thumbs-a.jpg', ImageFiles::for_image( $id, 'a.jpg' )['thumb'] );
+	}
+
+	public function test_for_image_returns_the_underscore_thumbnail_when_only_it_exists(): void {
+		list( $id, $dir ) = $this->gallery_with_thumbs( array( 'thumbs_a.jpg' ) );
+
+		$this->assertSame( $dir . '/thumbs/thumbs_a.jpg', ImageFiles::for_image( $id, 'a.jpg' )['thumb'] );
+	}
+
+	public function test_for_image_prefers_the_dash_thumbnail_when_both_exist(): void {
+		list( $id, $dir ) = $this->gallery_with_thumbs( array( 'thumbs-a.jpg', 'thumbs_a.jpg' ) );
+
+		$this->assertSame( $dir . '/thumbs/thumbs-a.jpg', ImageFiles::for_image( $id, 'a.jpg' )['thumb'] );
+	}
+
+	public function test_for_image_returns_the_underscore_thumbnail_when_neither_exists(): void {
+		list( $id, $dir ) = $this->gallery_with_thumbs( array() );
+
+		$this->assertSame( $dir . '/thumbs/thumbs_a.jpg', ImageFiles::for_image( $id, 'a.jpg' )['thumb'] );
+	}
+
+	public function test_thumb_candidates_lists_both_prefixes_and_rejects_bad_input(): void {
+		list( $id, $dir ) = $this->gallery_with_thumbs( array() );
+
+		$this->assertSame( array( $dir . '/thumbs/thumbs-a.jpg', $dir . '/thumbs/thumbs_a.jpg' ), ImageFiles::thumb_candidates( $id, 'a.jpg' ) );
+		$this->assertSame( array(), ImageFiles::thumb_candidates( $id, '../a.jpg' ) );
+		$this->assertSame( array(), ImageFiles::thumb_candidates( 999999, 'a.jpg' ) );
 	}
 
 	public function test_for_image_is_empty_for_an_unknown_gallery(): void {

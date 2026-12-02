@@ -6,7 +6,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Maps a NextGEN image (gallery id and file name) to its files on disk, from the NextGEN tables only.
  *
- * NextGEN stores a gallery's folder relative to the site root in `ngg_gallery.path` (for example `wp-content/gallery/build-season/`). The thumbnail of `a.jpg` is `thumbs/thumbs_a.jpg` in that folder.
+ * NextGEN stores a gallery's folder relative to the site root in `ngg_gallery.path` (for example `wp-content/gallery/build-season/`). The thumbnail of `a.jpg` is `thumbs/thumbs-a.jpg` (the default since NextGEN 3.19, setting `dynamic_image_filename_separator_use_dash`) or the legacy `thumbs/thumbs_a.jpg`.
  */
 final class ImageFiles {
 
@@ -54,9 +54,34 @@ final class ImageFiles {
 			return array();
 		}
 
+		// NextGEN picks the prefix from its own setting and the files on disk (Manager.php, get_image_abspath()). The setting is not readable without NextGEN's classes, so an existing `thumbs-` file wins, then `thumbs_`; when neither exists yet, `thumbs_` (the legacy name) is returned and convert() skips the missing file.
+		$dash       = $dir . '/thumbs/thumbs-' . $filename;
+		$underscore = $dir . '/thumbs/thumbs_' . $filename;
+
 		return array(
 			'original' => $dir . '/' . $filename,
-			'thumb'    => $dir . '/thumbs/thumbs_' . $filename,
+			'thumb'    => is_file( $dash ) ? $dash : $underscore,
+		);
+	}
+
+	/**
+	 * Both possible thumbnail paths of an image (`thumbs-` first, then `thumbs_`), whether or not the files exist, or an empty array for an unknown gallery or a bad file name.
+	 *
+	 * @param int    $gallery_id NextGEN gallery id.
+	 * @param string $filename   The image file name as stored in `ngg_pictures.filename`.
+	 * @return list<string>
+	 */
+	public static function thumb_candidates( int $gallery_id, string $filename ): array {
+		$files = self::for_image( $gallery_id, $filename );
+		if ( array() === $files ) {
+			return array();
+		}
+
+		$dir = dirname( $files['original'] );
+
+		return array(
+			$dir . '/thumbs/thumbs-' . $filename,
+			$dir . '/thumbs/thumbs_' . $filename,
 		);
 	}
 }
