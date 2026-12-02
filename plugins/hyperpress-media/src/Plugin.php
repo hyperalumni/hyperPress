@@ -9,6 +9,7 @@ final class Plugin {
 		NextGen\SettingsPage::register();
 		NextGen\MetaBoxes::register();
 		NextGen\IconStyles::register();
+		NextGen\SidecarLookup::register();
 		ImageEditor\AvifViaGd::register();
 
 		// NextGen Gallery is an optional third-party plugin.

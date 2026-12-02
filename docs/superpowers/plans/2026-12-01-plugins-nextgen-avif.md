@@ -101,11 +101,11 @@ Each line is pinned by a test in the task named in brackets.
 - Consumes: `AvifSidecars::path()`, `AvifSidecars::is_fresh()`.
 - Produces: `SidecarLookup::register(): void` (adds the filter `hyperpress_nextgen_avif_url`, priority 10, 2 arguments), `SidecarLookup::filter( string $avif_url, string $url ): string`, `SidecarLookup::url_for( string $url ): string` (the sidecar's URL, or `''`). The URL-to-path mapping goes through the content URL and `WP_CONTENT_DIR` (scheme-insensitive), decodes the path, drops any query string, and requires a regular file with a jpg/jpeg/png/webp extension whose `realpath` is inside `WP_CONTENT_DIR`. Results are memoized per request by URL, with a `SidecarLookup::reset(): void` for tests.
 
-- [ ] **Step 1: Write failing tests** (WP_UnitTestCase, files created under `WP_CONTENT_DIR . '/gallery-test/'` and removed in `tear_down`): `test_a_fresh_sidecar_returns_its_url`, `test_a_missing_sidecar_returns_empty`, `test_a_stale_sidecar_returns_empty`, `test_http_url_matches_an_https_content_url`, `test_query_string_is_ignored`, `test_percent_encoded_and_unicode_names_are_decoded`, `test_dot_dot_traversal_returns_empty`, `test_a_url_outside_the_content_dir_returns_empty`, `test_non_image_extensions_return_empty`, `test_the_filter_is_registered_and_used_through_apply_filters`.
-- [ ] **Step 2: Run to verify failure.** Run: `docker compose run --rm php composer test:integration -- --filter SidecarLookupTest`. Expected: FAIL.
-- [ ] **Step 3: Implement `SidecarLookup`** and register it in `Plugin::boot()`.
-- [ ] **Step 4: Run tests and lint.** Run: `docker compose run --rm php composer test:integration -- --filter SidecarLookupTest && docker compose run --rm php composer lint`. Expected: PASS.
-- [ ] **Step 5: Commit** (`feat(media): answer hyperpress_nextgen_avif_url from fresh sidecars`), with this plan.
+- [x] **Step 1: Write failing tests** (WP_UnitTestCase, files created under `WP_CONTENT_DIR . '/gallery-test/'` and removed in `tear_down`): `test_a_fresh_sidecar_returns_its_url`, `test_a_missing_sidecar_returns_empty`, `test_a_stale_sidecar_returns_empty`, `test_http_url_matches_an_https_content_url`, `test_query_string_is_ignored`, `test_percent_encoded_and_unicode_names_are_decoded`, `test_dot_dot_traversal_returns_empty`, `test_a_url_outside_the_content_dir_returns_empty`, `test_non_image_extensions_return_empty`, `test_the_filter_is_registered_and_used_through_apply_filters`.
+- [x] **Step 2: Run to verify failure.** Run: `docker compose run --rm php composer test:integration -- --filter SidecarLookupTest`. Expected: FAIL.
+- [x] **Step 3: Implement `SidecarLookup`** and register it in `Plugin::boot()`.
+- [x] **Step 4: Run tests and lint.** Run: `docker compose run --rm php composer test:integration -- --filter SidecarLookupTest && docker compose run --rm php composer lint`. Expected: PASS.
+- [x] **Step 5: Commit** (`feat(media): answer hyperpress_nextgen_avif_url from fresh sidecars`), with this plan.
 
 ### Task 4: NextGEN install, hook discovery and automatic conversion
 
