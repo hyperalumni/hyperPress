@@ -205,6 +205,10 @@ Each line is pinned by a test in the task named in brackets.
 - Tables: `ngg_pictures` (`pid`, `galleryid`, `filename`, unique on `galleryid` + `filename`) and `ngg_gallery` (`gid`, `path`, `previewpic`), with the site's table prefix.
 - SimpleLightbox: `class="ngg-simplelightbox" rel="%GALLERY_NAME%"`, initialized by `static/Lightbox/simplelightbox/nextgen_simple_lightbox_init.js` with no source-attribute option, so it reads the anchor's `href`. Whether it reads `href` when the lightbox opens or once at init is not established; Task 7 Step 3 must settle it in a browser.
 
+### Tuning result (Task 2, 2026-12-01)
+
+The owner chose quality 65 and GD's default speed (-1), and set both as the final defaults of `AvifEncoder`. The comparison ran on 20 real gallery JPEGs (all 1080 px on the short side, 0.78 to 1.75 MP, 4,893 KB in total) in the tooling image. AVIF size as a share of the JPEG size at the default speed: q40 24%, q50 36%, q60 52%, q65 59%, q70 66%, about 0.23 s per image. Speed 4 is about five times slower for about 0.2% smaller files; speed 8 is 2.5 times faster at the same size, except that one already heavily compressed image came out larger at speed 8 (the size guard discards such results). Backfill time at 0.23 s per image is therefore about 40 minutes for hyperonline's 10,650 originals plus thumbnails and cache files may double or triple it, not the hours estimated earlier.
+
 ### Still to record during execution
 
-Tuning result and sample set (Task 2), the lightbox swap-point finding (Task 7), and the rollout runbook (Task 8).
+The lightbox swap-point finding (Task 7), and the rollout runbook (Task 8).
