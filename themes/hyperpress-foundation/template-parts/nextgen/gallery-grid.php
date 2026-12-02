@@ -48,6 +48,12 @@ $visible = array_values( array_filter( (array) $images, static fn( $image ) => e
 <div class="grid-x grid-margin-x small-up-<?php echo (int) $up[0]; ?> medium-up-<?php echo (int) $up[1]; ?> large-up-<?php echo (int) $up[2]; ?><?php echo esc_attr( $extra ); ?>">
 	<?php foreach ( $visible as $image ) : ?>
 		<?php
+		// Optional AVIF sidecars (the filter answers '' when there is none): the thumbnail one becomes a
+		// <picture> source, the original one a data-avif attribute for the lightbox.
+		$avif_thumb    = hyperpress_nextgen_avif_url( $image->thumbnailURL ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- property names are defined by NextGen
+		$avif_original = hyperpress_nextgen_avif_url( $image->imageURL ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- property names are defined by NextGen
+		$picture_open  = '' !== $avif_thumb ? '<picture><source type="image/avif" srcset="' . esc_url( $avif_thumb ) . '">' : '';
+		$picture_close = '' !== $avif_thumb ? '</picture>' : '';
 		// NextGEN's thumbcode carries its own class attribute (the lightbox hook), so a second
 		// class attribute would be dropped by the browser: merge the Foundation class instead.
 		$anchor = new WP_HTML_Tag_Processor(
@@ -55,6 +61,9 @@ $visible = array_values( array_filter( (array) $images, static fn( $image ) => e
 		);
 		if ( $anchor->next_tag( 'a' ) ) {
 			$anchor->add_class( 'thumbnail' );
+			if ( '' !== $avif_original ) {
+				$anchor->set_attribute( 'data-avif', esc_url_raw( $avif_original ) );
+			}
 		}
 		?>
 		<div class="cell" id="ngg-image-<?php echo (int) $image->pid; ?>">
@@ -63,10 +72,11 @@ $visible = array_values( array_filter( (array) $images, static fn( $image ) => e
 			<?php endif; ?>
 			<?php echo $anchor->get_updated_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- href and title are escaped above; thumbcode is raw attribute HTML built by NextGen (lightbox class and data-* attributes) ?>
 
-				<img<?php echo GalleryImage::attributes( array( 'loading' => 'lazy' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes() escapes each attribute with esc_attr() ?>
+				<?php echo $picture_open; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above from esc_url() and fixed markup ?><img<?php echo GalleryImage::attributes( array( 'loading' => 'lazy' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes() escapes each attribute with esc_attr() ?>
 					src="<?php echo Router::esc_url( $image->thumbnailURL ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped,WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- escaped by NextGen's Router::esc_url(); property names are defined by NextGen ?>"
 					alt="<?php echo esc_attr( I18N::ngg_plain_text_alt_title_attributes( $image->alttext ) ); ?>"
-					<?php echo $image->size; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- width/height attributes built by NextGen ?>>
+					<?php echo $image->size; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- width/height attributes built by NextGen ?>><?php echo $picture_close; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed markup ?>
+
 			</a>
 			<?php if ( $captions ) : ?>
 				<?php if ( ! empty( $image->caption ) ) : ?>
@@ -82,10 +92,15 @@ $visible = array_values( array_filter( (array) $images, static fn( $image ) => e
 
 <?php if ( ! empty( $hidden ) ) : ?>
 	<div hidden>
-		<?php foreach ( $hidden as $image ) : ?>
+		<?php
+		foreach ( $hidden as $image ) :
+			$avif_original = hyperpress_nextgen_avif_url( $image->imageURL ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- property names are defined by NextGen
+			$avif_attr     = '' !== $avif_original ? ' data-avif="' . esc_url( $avif_original ) . '"' : '';
+			?>
 			<a id="ngg-image-<?php echo (int) $image->pid; ?>"
 				href="<?php echo Router::esc_url( $image->imageURL ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped,WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- escaped by NextGen's Router::esc_url(); property names are defined by NextGen ?>"
-				title="<?php echo esc_attr( $image->description ); ?>"
+				title="<?php echo esc_attr( $image->description ); ?>"<?php echo $avif_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above from esc_url() ?>
+
 				<?php echo $image->thumbcode; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lightbox attributes built by NextGen ?>></a>
 		<?php endforeach; ?>
 	</div>

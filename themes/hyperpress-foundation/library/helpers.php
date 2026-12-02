@@ -53,6 +53,73 @@ function hyperpress_nextgen_ratio( $width, $height ): float {
 }
 
 /**
+ * The URL of the AVIF sidecar for an image URL, or '' when there is none.
+ *
+ * The theme knows no plugin: it only applies `hyperpress_nextgen_avif_url`, which a plugin answers with the
+ * URL of a fresh `<file>.avif` next to the image. Accepts anything (NextGEN properties can be null or non-string).
+ *
+ * @param mixed $url Image URL.
+ * @return string The sidecar URL, or '' when $url is not a non-empty string or the filter returns no string.
+ */
+function hyperpress_nextgen_avif_url( $url ): string {
+	if ( ! is_string( $url ) || '' === $url ) {
+		return '';
+	}
+
+	/**
+	 * Filters the AVIF sidecar URL for a NextGEN image URL.
+	 *
+	 * @param string $avif_url Sidecar URL; '' (the default) when there is none.
+	 * @param string $url      The image URL.
+	 */
+	$avif_url = apply_filters( 'hyperpress_nextgen_avif_url', '', $url );
+
+	return is_string( $avif_url ) ? $avif_url : '';
+}
+
+/**
+ * Wrap the first `<img>` of NextGEN's prebuilt image link HTML in a `<picture>` with an AVIF source, and mark the anchor.
+ *
+ * Nothing changes when the HTML has no `<img>` with a `src` or no anchor with an `href`, or when no sidecar exists.
+ * The `<picture>` stays inside the anchor; the anchor gets `data-avif` for the original.
+ *
+ * @param string $html NextGEN's `href_link` HTML (an anchor around an `<img>`).
+ * @return string The HTML, with the AVIF markup added where a sidecar exists.
+ */
+function hyperpress_nextgen_avif_link( string $html ): string {
+	$processor = new WP_HTML_Tag_Processor( $html );
+	if ( $processor->next_tag( 'a' ) ) {
+		$original = hyperpress_nextgen_avif_url( $processor->get_attribute( 'href' ) );
+		if ( '' !== $original ) {
+			$processor->set_attribute( 'data-avif', esc_url_raw( $original ) ); // The processor escapes the value itself.
+			$html = $processor->get_updated_html();
+		}
+	}
+
+	$processor = new WP_HTML_Tag_Processor( $html );
+	if ( ! $processor->next_tag( 'img' ) ) {
+		return $html;
+	}
+	$thumb = hyperpress_nextgen_avif_url( $processor->get_attribute( 'src' ) );
+	if ( '' === $thumb ) {
+		return $html;
+	}
+
+	// A tag processor cannot wrap an element: find the `<img ...>` tag text and wrap it as a string.
+	if ( 1 !== preg_match( '/<img\b[^>]*>/i', $html, $match, PREG_OFFSET_CAPTURE ) ) {
+		return $html;
+	}
+	$tag = $match[0][0];
+
+	return substr_replace(
+		$html,
+		'<picture><source type="image/avif" srcset="' . esc_url( $thumb ) . '">' . $tag . '</picture>',
+		$match[0][1],
+		strlen( $tag )
+	);
+}
+
+/**
  * Rebuild NextGEN's pagination HTML as Foundation 6 pagination markup.
  *
  * Anchors keep NextGEN's own classes and data attributes, because its AJAX pagination script binds to them.

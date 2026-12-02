@@ -14,6 +14,7 @@ final class NggalleryTemplatesTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		remove_all_filters( self::RENDERING_HOOK );
+		remove_all_filters( 'hyperpress_nextgen_avif_url' );
 		parent::tear_down();
 	}
 
@@ -397,6 +398,133 @@ final class NggalleryTemplatesTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * Answers the AVIF filter with a sidecar URL for every URL listed in $map (URL => sidecar URL).
+	 *
+	 * @param array<string,mixed> $map
+	 */
+	private function answer_avif( array $map ): void {
+		add_filter(
+			'hyperpress_nextgen_avif_url',
+			static fn( $avif, $url ) => array_key_exists( $url, $map ) ? $map[ $url ] : $avif,
+			10,
+			2
+		);
+	}
+
+	/** @return array<string,mixed> */
+	private function grid_vars( array $images ): array {
+		return array(
+			'gallery'    => $this->gallery(),
+			'images'     => $images,
+			'pagination' => '',
+		);
+	}
+
+	public function test_avif_helper_is_total(): void {
+		$this->answer_avif( array( 'https://example.test/a.jpg' => 'https://example.test/a.jpg.avif' ) );
+
+		$this->assertSame( 'https://example.test/a.jpg.avif', hyperpress_nextgen_avif_url( 'https://example.test/a.jpg' ) );
+		$this->assertSame( '', hyperpress_nextgen_avif_url( 'https://example.test/other.jpg' ) );
+		foreach ( array( null, '', false, 5, array( 'x' ), new \stdClass() ) as $value ) {
+			$this->assertSame( '', hyperpress_nextgen_avif_url( $value ) );
+		}
+	}
+
+	public function test_avif_helper_ignores_a_non_string_filter_result(): void {
+		add_filter( 'hyperpress_nextgen_avif_url', static fn() => array( 'oops' ) );
+
+		$this->assertSame( '', hyperpress_nextgen_avif_url( 'https://example.test/a.jpg' ) );
+
+		$html = $this->render( 'gallery.php', $this->grid_vars( array( $this->image() ) ) );
+		$this->assertStringNotContainsString( 'picture', $html );
+		$this->assertStringNotContainsString( 'data-avif', $html );
+	}
+
+	public function test_grid_wraps_the_thumbnail_in_picture_when_a_sidecar_exists(): void {
+		$this->answer_avif( array( 'https://example.test/thumb-5.jpg' => 'https://example.test/thumb-5.jpg.avif' ) );
+
+		$html = $this->render( 'gallery.php', $this->grid_vars( array( $this->image() ) ) );
+
+		$this->assertMatchesRegularExpression(
+			'#<a [^>]*>\s*<picture><source type="image/avif" srcset="https://example\.test/thumb-5\.jpg\.avif">\s*<img [^>]*loading="lazy"[^>]*src="https://example\.test/thumb-5\.jpg"[^>]*alt="Alt text"[^>]*width=\'240\' height=\'160\'>\s*</picture>\s*</a>#s',
+			$html
+		);
+	}
+
+	public function test_grid_adds_data_avif_to_the_anchor_for_the_original(): void {
+		$this->answer_avif( array( 'https://example.test/full-5.jpg' => 'https://example.test/full-5.jpg.avif' ) );
+
+		$html = $this->render( 'gallery.php', $this->grid_vars( array( $this->image() ) ) );
+
+		$this->assertSame( 1, preg_match( '/<div class="cell" id="ngg-image-5">\s*(<a [^>]*>)/s', $html, $match ) );
+		$this->assertStringContainsString( 'data-avif="https://example.test/full-5.jpg.avif"', $match[1] );
+		$this->assertStringContainsString( 'class="lightbox thumbnail"', $match[1] );
+		$this->assertStringContainsString( 'data-image-id="5"', $match[1] );
+	}
+
+	public function test_grid_thumb_sidecar_without_original_sidecar_has_picture_but_no_data_avif(): void {
+		$this->answer_avif( array( 'https://example.test/thumb-5.jpg' => 'https://example.test/thumb-5.jpg.avif' ) );
+
+		$html = $this->render( 'gallery.php', $this->grid_vars( array( $this->image() ) ) );
+
+		$this->assertStringContainsString( '<picture>', $html );
+		$this->assertStringNotContainsString( 'data-avif', $html );
+	}
+
+	public function test_grid_original_sidecar_without_thumb_sidecar_has_data_avif_but_no_picture(): void {
+		$this->answer_avif( array( 'https://example.test/full-5.jpg' => 'https://example.test/full-5.jpg.avif' ) );
+
+		$html = $this->render( 'gallery.php', $this->grid_vars( array( $this->image() ) ) );
+
+		$this->assertStringContainsString( 'data-avif="https://example.test/full-5.jpg.avif"', $html );
+		$this->assertStringNotContainsString( 'picture', $html );
+		$this->assertStringNotContainsString( 'image/avif', $html );
+	}
+
+	public function test_grid_output_is_unchanged_without_the_filter(): void {
+		$html = $this->render(
+			'gallery.php',
+			$this->grid_vars( array( $this->image(), $this->image( array( 'pid' => 9, 'hidden' => true ) ) ) )
+		);
+
+		// The fixture is the markup this template produced before the AVIF support was added.
+		$this->assertSame( file_get_contents( __DIR__ . '/fixtures/nggallery-grid-before-avif.txt' ), $html );
+		$this->assertStringNotContainsString( 'picture', $html );
+		$this->assertStringNotContainsString( 'data-avif', $html );
+	}
+
+	public function test_hidden_lightbox_anchors_get_data_avif(): void {
+		$this->answer_avif( array( 'https://example.test/full-9.jpg' => 'https://example.test/full-9.jpg.avif' ) );
+
+		$html = $this->render(
+			'gallery.php',
+			$this->grid_vars(
+				array(
+					$this->image(),
+					$this->image(
+						array(
+							'pid'      => 9,
+							'imageURL' => 'https://example.test/full-9.jpg',
+							'hidden'   => true,
+						)
+					),
+				)
+			)
+		);
+
+		$this->assertMatchesRegularExpression( '/<div hidden>\s*<a [^>]*id="ngg-image-9"[^>]*data-avif="https:\/\/example\.test\/full-9\.jpg\.avif"[^>]*data-image-id="5"/s', $html );
+		$this->assertSame( 1, substr_count( $html, 'data-avif' ) );
+	}
+
+	public function test_grid_does_not_fatal_on_non_string_image_urls(): void {
+		$this->answer_avif( array() );
+
+		$html = $this->render( 'gallery.php', $this->grid_vars( array( $this->image( array( 'imageURL' => null, 'thumbnailURL' => null ) ) ) ) );
+
+		$this->assertStringNotContainsString( 'data-avif', $html );
+	}
+
 	private function album( array $over = array() ): object {
 		return (object) array_merge(
 			array(
@@ -473,6 +601,40 @@ final class NggalleryTemplatesTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-description="Cover caption"', $html );
 		$this->assertStringContainsString( 'data-image-id="77"', $html );
 		$this->assertStringContainsString( '<a href="https://example.test/gallery/match-day">Match day</a>', $html );
+	}
+
+	public function test_album_compact_preview_gets_picture_and_data_avif_in_lightbox_mode(): void {
+		$this->answer_avif(
+			array(
+				'https://example.test/preview.jpg' => 'https://example.test/preview.jpg.avif',
+				'https://example.test/full-77.jpg' => 'https://example.test/full-77.jpg.avif',
+			)
+		);
+
+		$html = $this->render( 'album-compact.php', $this->album_vars( array( 'open_gallery_in_lightbox' => 1 ) ) );
+
+		$this->assertMatchesRegularExpression( '#<a class="lightbox" rel="x"\s+href="https://example\.test/full-77\.jpg"[^>]*data-image-id="77" data-avif="https://example\.test/full-77\.jpg\.avif">\s*<picture><source type="image/avif" srcset="https://example\.test/preview\.jpg\.avif"><img [^>]*loading="lazy"></picture>\s*</a>#s', $html );
+	}
+
+	public function test_album_compact_wraps_the_preview_in_picture_without_data_avif_when_linking_to_the_page(): void {
+		$this->answer_avif(
+			array(
+				'https://example.test/preview.jpg' => 'https://example.test/preview.jpg.avif',
+				'https://example.test/full-77.jpg' => 'https://example.test/full-77.jpg.avif',
+			)
+		);
+
+		$html = $this->render( 'album-compact.php', $this->album_vars() );
+
+		$this->assertMatchesRegularExpression( '#<a href="https://example\.test/gallery/match-day">\s*<picture><source type="image/avif" srcset="https://example\.test/preview\.jpg\.avif"><img [^>]*></picture>\s*</a>#', $html );
+		$this->assertStringNotContainsString( 'data-avif', $html );
+	}
+
+	public function test_album_compact_unchanged_without_the_filter(): void {
+		$html = $this->render( 'album-compact.php', $this->album_vars( array( 'open_gallery_in_lightbox' => 1 ) ) );
+
+		// The fixture is the markup this template produced before the AVIF support was added.
+		$this->assertSame( file_get_contents( __DIR__ . '/fixtures/nggallery-album-lightbox-before-avif.txt' ), $html );
 	}
 
 	public function test_album_links_albums_to_their_page_even_with_the_lightbox_option(): void {

@@ -1,0 +1,25 @@
+
+	
+	<div class="ngg-galleryoverview" id="ngg-gallery-1-1">
+		
+
+
+<div class="grid-x grid-margin-x small-up-2 medium-up-3 large-up-4">
+					<div class="cell" id="ngg-image-5">
+						<a href="https://example.test/full-5.jpg" title="A caption" class="lightbox thumbnail" data-image-id="5">
+				<img class="ngg-gallery-thumbnail-img" loading="lazy"					src="https://example.test/thumb-5.jpg"
+					alt="Alt text"
+					width='240' height='160'>
+			</a>
+					</div>
+	</div>
+
+	<div hidden>
+					<a id="ngg-image-9"
+				href="https://example.test/full-5.jpg"
+				title="A caption"
+				class="lightbox" data-image-id="5"></a>
+			</div>
+
+	</div>
+

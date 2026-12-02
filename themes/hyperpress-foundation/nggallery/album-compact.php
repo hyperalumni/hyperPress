@@ -47,6 +47,12 @@ $descriptions_enabled = ! empty( $enable_descriptions ) || ! empty( $original_se
 				&& 'gallery' === ( $gallery->entity_type ?? '' )
 				&& ! empty( $gallery->previewpic_fullsized_url )
 				&& ! empty( $gallery->displayed_gallery );
+			// Optional AVIF sidecars (the filter answers '' when there is none).
+			$avif_thumb    = hyperpress_nextgen_avif_url( $gallery->previewurl ?? '' );
+			$avif_original = $use_lightbox ? hyperpress_nextgen_avif_url( $gallery->previewpic_fullsized_url ) : '';
+			$avif_attr     = '' !== $avif_original ? ' data-avif="' . esc_url( $avif_original ) . '"' : '';
+			$picture_open  = '' !== $avif_thumb ? '<picture><source type="image/avif" srcset="' . esc_url( $avif_thumb ) . '">' : '';
+			$picture_close = '' !== $avif_thumb ? '</picture>' : '';
 			?>
 			<div class="cell grid-y">
 				<div class="card flex-child-auto">
@@ -59,11 +65,12 @@ $descriptions_enabled = ! empty( $enable_descriptions ) || ! empty( $original_se
 								data-thumbnail="<?php echo esc_attr( $gallery->previewurl ); ?>"
 								data-title="<?php echo esc_attr( $gallery->previewpic_image->alttext ?? '' ); ?>"
 								data-description="<?php echo esc_attr( stripslashes( $gallery->previewpic_image->description ?? '' ) ); ?>"
-								data-image-id="<?php echo esc_attr( $gallery->previewpic ?? '' ); ?>">
+								data-image-id="<?php echo esc_attr( $gallery->previewpic ?? '' ); ?>"<?php echo $avif_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above from esc_url() ?>>
 						<?php else : ?>
 							<a href="<?php echo Router::esc_url( $gallery->pagelink ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by NextGen's Router::esc_url() ?>">
 						<?php endif; ?>
-							<img src="<?php echo Router::esc_url( $gallery->previewurl ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by NextGen's Router::esc_url() ?>" alt="<?php echo esc_attr( $gallery->title ?? '' ); ?>" loading="lazy">
+							<?php echo $picture_open; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above from esc_url() and fixed markup ?><img src="<?php echo Router::esc_url( $gallery->previewurl ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by NextGen's Router::esc_url() ?>" alt="<?php echo esc_attr( $gallery->title ?? '' ); ?>" loading="lazy"><?php echo $picture_close; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed markup ?>
+
 						</a>
 					<?php else : ?>
 						<div style="aspect-ratio:<?php echo esc_attr( (string) hyperpress_nextgen_ratio( $image_gen_params['width'] ?? null, $image_gen_params['height'] ?? null ) ); ?>"></div>

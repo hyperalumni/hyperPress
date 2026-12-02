@@ -1,0 +1,30 @@
+
+		<div class="album-info callout primary">
+					<h5>Spring &lt;i&gt;2026&lt;/i&gt;</h5>
+							<div><strong>Photos</strong>x()</div>
+			</div>
+
+	<div class="gallery-grid grid-x grid-margin-x small-up-1 medium-up-2 large-up-3 xlarge-up-4">
+								<div class="cell grid-y">
+				<div class="card flex-child-auto">
+																		<a class="lightbox" rel="x"								href="https://example.test/full-77.jpg"
+								data-fullsize="https://example.test/full-77.jpg?v=2"
+								data-src="https://example.test/full-77.jpg?v=2"
+								data-thumbnail="https://example.test/preview.jpg"
+								data-title="Cover alt"
+								data-description="Cover caption"
+								data-image-id="77">
+													<img src="https://example.test/preview.jpg" alt="Match day" loading="lazy">
+						</a>
+										<div class="card-section flex-child-auto">
+													<h4><a href="https://example.test/gallery/match-day">Match day</a></h4>
+												<p>
+															<span class="label primary"><strong>12</strong>&nbsp;Photos</span>
+																				</p>
+													<div>Gallery <em>notes</em></div>
+											</div>
+				</div>
+			</div>
+			</div>
+
+	

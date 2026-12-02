@@ -10,6 +10,11 @@ final class NggalleryImageBrowserTest extends WP_UnitTestCase {
 
 	use NggalleryTemplateHelpers;
 
+	public function tear_down(): void {
+		remove_all_filters( 'hyperpress_nextgen_avif_url' );
+		parent::tear_down();
+	}
+
 	private function image( array $over = array() ): object {
 		return (object) array_merge(
 			array(
@@ -188,6 +193,65 @@ final class NggalleryImageBrowserTest extends WP_UnitTestCase {
 	/** @dataProvider templates */
 	public function test_nothing_renders_without_an_image( string $file ): void {
 		$this->assertSame( '', trim( $this->render( $file, $this->vars( array( 'image' => null ) ) ) ) );
+	}
+
+	/** @dataProvider templates */
+	public function test_image_browser_keeps_picture_and_data_avif_through_kses( string $file ): void {
+		add_filter(
+			'hyperpress_nextgen_avif_url',
+			static fn( $avif, $url ) => array(
+				'https://example.test/full-42.jpg'  => 'https://example.test/full-42.jpg.avif',
+				'https://example.test/photo-42.jpg' => 'https://example.test/photo-42.jpg.avif',
+			)[ $url ] ?? $avif,
+			10,
+			2
+		);
+
+		$html = $this->render( $file, $this->vars() );
+
+		$this->assertMatchesRegularExpression(
+			'#<div class="text-center">\s*<a [^>]*data-avif="https://example\.test/full-42\.jpg\.avif"[^>]*>\s*<picture><source type="image/avif" srcset="https://example\.test/photo-42\.jpg\.avif"><img src="https://example\.test/photo-42\.jpg" alt="Goal celebration"></picture>\s*</a>#',
+			$html
+		);
+		$this->assertStringContainsString( 'class="ngg-simplelightbox thumbnail"', $html );
+		$this->assertStringContainsString( 'data-image-id="42"', $html );
+		$this->assertStringContainsString( 'rel="set-1"', $html );
+	}
+
+	public function test_image_browser_original_sidecar_alone_sets_data_avif_without_picture(): void {
+		add_filter( 'hyperpress_nextgen_avif_url', static fn( $avif, $url ) => 'https://example.test/full-42.jpg' === $url ? 'https://example.test/full-42.jpg.avif' : $avif, 10, 2 );
+
+		$html = $this->render( 'imagebrowser.php', $this->vars() );
+
+		$this->assertStringContainsString( 'data-avif="https://example.test/full-42.jpg.avif"', $html );
+		$this->assertStringNotContainsString( 'picture', $html );
+	}
+
+	public function test_image_browser_is_unchanged_without_the_filter(): void {
+		$html = $this->render( 'imagebrowser.php', $this->vars() );
+
+		$this->assertStringNotContainsString( 'picture', $html );
+		$this->assertStringNotContainsString( 'data-avif', $html );
+	}
+
+	public function test_image_browser_still_strips_unsafe_markup_next_to_the_avif_markup(): void {
+		add_filter( 'hyperpress_nextgen_avif_url', static fn( $avif, $url ) => $url . '.avif', 10, 2 );
+
+		$html = $this->render( 'imagebrowser.php', $this->vars( array( 'image' => $this->image( array( 'href_link' => '<a href="https://example.test/full-42.jpg" onclick="x()"><img src="https://example.test/photo-42.jpg" alt="A"><script>y()</script></a>' ) ) ) ) );
+
+		$this->assertStringContainsString( '<picture>', $html );
+		$this->assertStringNotContainsString( 'onclick', $html );
+		$this->assertStringNotContainsString( '<script', $html );
+	}
+
+	public function test_an_image_link_without_an_img_or_href_is_left_alone_with_a_sidecar_filter(): void {
+		add_filter( 'hyperpress_nextgen_avif_url', static fn( $avif, $url ) => $url . '.avif', 10, 2 );
+
+		$html = $this->render( 'imagebrowser.php', $this->vars( array( 'image' => $this->image( array( 'href_link' => '<a>text</a>' ) ) ) ) );
+
+		$this->assertStringContainsString( '<a class="thumbnail">text</a>', $html );
+		$this->assertStringNotContainsString( 'data-avif', $html );
+		$this->assertStringNotContainsString( 'picture', $html );
 	}
 
 	public function test_both_templates_render_identical_markup(): void {

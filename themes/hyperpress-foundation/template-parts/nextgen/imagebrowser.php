@@ -29,19 +29,31 @@ use Imagely\NGG\Util\Router;
 	<?php
 	// href_link is the link NextGEN built (its lightbox hooks live in its own class attribute),
 	// so merge the Foundation class into it instead of adding a second class attribute.
-	$image_link = new WP_HTML_Tag_Processor( (string) $image->href_link );
+	// With an AVIF sidecar the image gets a <picture> wrapper and the anchor a data-avif attribute.
+	$image_link = new WP_HTML_Tag_Processor( hyperpress_nextgen_avif_link( (string) $image->href_link ) );
 	if ( $image_link->next_tag( 'a' ) ) {
 		$image_link->add_class( 'thumbnail' );
 	}
 	$has_previous = ! empty( $image->previous_image_link );
 	$has_next     = ! empty( $image->next_image_link );
+
+	// wp_kses_post() plus the AVIF markup: <picture>, <source> and the anchor's data-avif.
+	$allowed_link_html                   = wp_kses_allowed_html( 'post' );
+	$allowed_link_html['picture']        = array();
+	$allowed_link_html['source']         = array(
+		'type'   => true,
+		'srcset' => true,
+		'media'  => true,
+		'sizes'  => true,
+	);
+	$allowed_link_html['a']['data-avif'] = true;
 	?>
 	<div class="ngg-imagebrowser" id="<?php echo esc_attr( $image->anchor ); ?>" data-nextgen-gallery-id="<?php echo esc_attr( $displayed_gallery->id() ); ?>">
 		<h3><?php echo wp_kses_post( I18N::ngg_decode_sanitized_html_content( $image->alttext ) ); // The decode can restore real tags, so kses runs after it. ?></h3>
 
 		<div class="text-center">
 			<?php // kses may strip unusual attributes a custom lightbox adds to href_link (class, data-*, rel and href survive); this is accepted. ?>
-			<?php echo wp_kses_post( $image_link->get_updated_html() ); ?>
+			<?php echo wp_kses( $image_link->get_updated_html(), $allowed_link_html ); ?>
 		</div>
 
 		<div class="button-group expanded">
