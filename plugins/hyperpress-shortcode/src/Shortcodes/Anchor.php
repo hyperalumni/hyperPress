@@ -14,8 +14,9 @@ final class Anchor {
 	public static function render( $atts = array(), $content = '' ): string {
 		$atts = shortcode_atts(
 			array(
-				'url'  => '',
-				'text' => '',
+				'url'   => '',
+				'text'  => '',
+				'class' => '',
 			),
 			$atts,
 			'hyperpress_link'
@@ -42,7 +43,18 @@ final class Anchor {
 			return '' === $content && '' === $attr_text ? '' : $text;
 		}
 
-		return '<a href="' . $href . '"' . self::target_attributes( $url ) . '>' . $text . '</a>';
+		return '<a href="' . $href . '"' . self::class_attribute( (string) $atts['class'] ) . self::target_attributes( $url ) . '>' . $text . '</a>';
+	}
+
+	/**
+	 * The ` class` attribute for a space separated list of class names, or an empty string when none is valid.
+	 *
+	 * @param string $classes Raw `class` attribute value.
+	 */
+	private static function class_attribute( string $classes ): string {
+		$tokens = array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', $classes, -1, PREG_SPLIT_NO_EMPTY ) ) );
+
+		return array() === $tokens ? '' : ' class="' . esc_attr( implode( ' ', array_unique( $tokens ) ) ) . '"';
 	}
 
 	/**

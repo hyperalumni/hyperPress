@@ -137,6 +137,56 @@ final class AnchorShortcodeTest extends WP_UnitTestCase {
 		$this->assertSame( 'Hi', do_shortcode( '[hyperpress_link url=""]Hi[/hyperpress_link]' ) );
 	}
 
+	public function test_a_class_is_rendered_between_href_and_target(): void {
+		$this->assertSame(
+			'<a href="/join" class="button" target="_self">Join</a>',
+			do_shortcode( '[hyperpress_link url="/join" class="button"]Join[/hyperpress_link]' )
+		);
+	}
+
+	public function test_multiple_classes_are_kept(): void {
+		$this->assertSame(
+			'<a href="https://other.example/x" class="button expanded" target="_blank" rel="noopener noreferrer">Join</a>',
+			do_shortcode( '[hyperpress_link url="https://other.example/x" class="  button   expanded "]Join[/hyperpress_link]' )
+		);
+	}
+
+	public function test_unsafe_class_tokens_are_sanitized(): void {
+		$out = do_shortcode( '[hyperpress_link url="/join" class=\'button "><script> !!!\']Join[/hyperpress_link]' );
+
+		$this->assertSame( '<a href="/join" class="button script" target="_self">Join</a>', $out );
+	}
+
+	public function test_duplicate_classes_are_dropped_in_first_seen_order(): void {
+		$this->assertSame(
+			'<a href="/join" class="button expanded" target="_self">Join</a>',
+			do_shortcode( '[hyperpress_link url="/join" class="button expanded button"]Join[/hyperpress_link]' )
+		);
+	}
+
+	/** @return array<string, array{0: string}> */
+	public static function classless_attributes(): array {
+		return array(
+			'absent'       => array( '' ),
+			'empty'        => array( ' class=""' ),
+			'blank'        => array( ' class="   "' ),
+			'only invalid' => array( ' class="!!! ???"' ),
+		);
+	}
+
+	/** @dataProvider classless_attributes */
+	public function test_no_valid_class_prints_no_class_attribute( string $attribute ): void {
+		$this->assertSame(
+			'<a href="/join" target="_self">Join</a>',
+			do_shortcode( '[hyperpress_link url="/join"' . $attribute . ']Join[/hyperpress_link]' )
+		);
+	}
+
+	public function test_a_class_is_ignored_without_a_link(): void {
+		$this->assertSame( 'Hi', do_shortcode( '[hyperpress_link url="" class="button"]Hi[/hyperpress_link]' ) );
+		$this->assertSame( 'Hi', do_shortcode( '[hyperpress_link url="javascript:alert(1)" class="button"]Hi[/hyperpress_link]' ) );
+	}
+
 	public function test_empty_text_falls_back_to_the_url(): void {
 		$this->assertSame(
 			'<a href="/a" target="_self">/a</a>',
