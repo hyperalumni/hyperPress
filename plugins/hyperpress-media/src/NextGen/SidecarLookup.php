@@ -4,7 +4,7 @@ namespace HyperPress\Media\NextGen;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Answers the filter `hyperpress_nextgen_avif_url` (string, string): given a gallery image URL, return the URL of its AVIF sidecar, or an empty string.
+ * Answers the filter `hyperpress_nextgen_avif_url` (`$avif_url`, `$url`; both may be any type, the answer is a string): given a gallery image URL, return the URL of its AVIF sidecar, or an empty string.
  *
  * A theme applies `apply_filters( 'hyperpress_nextgen_avif_url', '', $url )` and offers an AVIF source only when the answer is not empty. A sidecar counts only when it is fresh (see AvifSidecars::is_fresh()), so a stale or missing file is never offered.
  *
@@ -32,9 +32,18 @@ final class SidecarLookup {
 		self::$memo = array();
 	}
 
-	public static function filter( string $avif_url, string $url ): string {
-		if ( '' !== $avif_url ) {
+	/**
+	 * The filter callback. Total: other callbacks in the chain may hand over null or an array.
+	 *
+	 * @param mixed $avif_url The answer so far; a non-empty string is kept.
+	 * @param mixed $url      The image URL; anything but a string answers an empty string.
+	 */
+	public static function filter( $avif_url, $url ): string {
+		if ( is_string( $avif_url ) && '' !== $avif_url ) {
 			return $avif_url;
+		}
+		if ( ! is_string( $url ) ) {
+			return '';
 		}
 		return self::url_for( $url );
 	}
@@ -85,7 +94,8 @@ final class SidecarLookup {
 		if ( false === $real || false === $root || ! str_starts_with( $real, $root . DIRECTORY_SEPARATOR ) ) {
 			return '';
 		}
-		if ( ! AvifSidecars::is_fresh( $real ) ) {
+		// The served URL belongs to the unresolved path, so the sidecar must be fresh beside it as well as beside the real file (a source that is itself a symlink).
+		if ( ! AvifSidecars::is_fresh( $real ) || ! AvifSidecars::is_fresh( $file ) ) {
 			return '';
 		}
 

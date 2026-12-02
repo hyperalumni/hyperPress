@@ -167,6 +167,26 @@ final class SidecarLookupTest extends WP_UnitTestCase {
 		$this->assertSame( '', apply_filters( 'hyperpress_nextgen_avif_url', '', $this->url( 'missing.jpg' ) ) );
 	}
 
+	public function test_the_filter_is_total_for_odd_input(): void {
+		$this->assertSame( '', SidecarLookup::filter( null, 'x' ) );
+		$this->assertSame( '', SidecarLookup::filter( array(), 5 ) );
+		$this->assertSame( '', SidecarLookup::filter( '', null ) );
+		$this->assertSame( 'https://cdn.example/x.avif', SidecarLookup::filter( 'https://cdn.example/x.avif', 5 ) );
+
+		$this->image( 'photo.jpg' );
+		$this->assertSame( $this->url( 'photo.jpg.avif' ), SidecarLookup::filter( null, $this->url( 'photo.jpg' ) ) );
+	}
+
+	public function test_a_symlinked_source_whose_sidecar_is_only_beside_the_target_returns_empty(): void {
+		$this->image( 'target.jpg' );
+		if ( ! @symlink( $this->dir . '/target.jpg', $this->dir . '/link.jpg' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- symlink() may be disallowed here; the test skips then.
+			$this->markTestSkipped( 'symlink() is not allowed here.' );
+		}
+
+		$this->assertSame( $this->url( 'target.jpg.avif' ), SidecarLookup::url_for( $this->url( 'target.jpg' ) ) );
+		$this->assertSame( '', SidecarLookup::url_for( $this->url( 'link.jpg' ) ) );
+	}
+
 	public function test_results_are_memoized_until_reset(): void {
 		$source = $this->image( 'photo.jpg' );
 		$url    = $this->url( 'photo.jpg' );
