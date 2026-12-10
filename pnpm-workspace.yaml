@@ -69,7 +69,7 @@ catalogs:
     webpack: 5.113.0
     webpack-stream: 7.0.0
     what-input: 6.0.2
-    yargs: 18.2.0
+    yargs: 18.2.1
 
 supportedArchitectures:
   os: [current]
