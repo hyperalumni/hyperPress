@@ -13,7 +13,7 @@ catalog:
   # vitest family — coverage/ui plugins and the core must match
   '@vitest/coverage-v8': &vitestVersion 5.1.2
   '@vitest/ui': *vitestVersion
-  fflate: 0.8.3
+  fflate: 0.8.4
   happy-dom: 21.0.4
   nx: *nxVersion
   oxfmt: 0.82.0
