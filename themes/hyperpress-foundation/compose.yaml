@@ -1,4 +1,4 @@
-name: hyperpress-theme
+name: hyperpress-foundation
 services:
   php:
     build: .
