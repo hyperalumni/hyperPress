@@ -35,6 +35,7 @@
 ### Task 1: Event venue map
 
 **Files:**
+
 - Modify: `plugins/hyperpress-event/src/Fields.php` (add `VENUE_MAP` const and field after the venue address field, `Fields.php:66-71`; add `map_location` sanitizer)
 - Create: `plugins/hyperpress-event/src/Map.php`
 - Create: `plugins/hyperpress-event/src/AdminAssets.php`
@@ -43,6 +44,7 @@
 - Test: `plugins/tests/integration/Event/MapTest.php` (create), `plugins/tests/integration/Event/FieldsTest.php` (add field and sanitizer tests)
 
 **Interfaces:**
+
 - Produces: `Fields::VENUE_MAP = 'hyperpress_event_venue_map'`; `Fields::map_location( mixed $value ): string`; `Map::register(): void`; `Map::render(): void`; `Map::parse( mixed $value ): ?array{lat:float,lng:float,zoom:int}`; `AdminAssets::register(): void`; `AdminAssets::enqueue( string $hook_suffix ): void`.
 - Consumes: `Plugin::POST_TYPE` (`hyper_event`), `Fields::VENUE_NAME`, `Fields::VENUE_ADDRESS`, `\HyperPress\Utils\Meta::get( string $key, int $post_id )`, `RWMB_OSM_Field::render_map( string $location, array $args )`.
 
@@ -82,10 +84,12 @@ git commit -m "feat(event): show a venue map on the single event page" -- <same 
 ### Task 2: Remove the competition default pin
 
 **Files:**
+
 - Modify: `plugins/hyperpress-competition/src/MetaBoxes.php:120` (delete the `'std' => '42.25228605221164, -71.00051344845554,15',` line)
 - Test: `plugins/tests/integration/CompetitionMapFieldTest.php`, `plugins/tests/integration/CompetitionSettingsTest.php:164-174`
 
 **Interfaces:**
+
 - Consumes: the `hyperpress_competition_venue_map` field array. Saved values are untouched; new competitions start with no pin.
 
 - [x] **Step 1: Write the failing test.** In `CompetitionMapFieldTest::test_venue_map_field_is_an_osm_field_without_an_api_key` add `$this->assertArrayNotHasKey( 'std', $field );` (rename the test to `test_venue_map_field_is_an_osm_field_without_an_api_key_or_default_pin`).
@@ -103,6 +107,7 @@ git commit -m "feat(event): show a venue map on the single event page" -- <same 
 The owner asked for the map after the "Event Info" banner instead of under the page banner (spec revised 2026-11-14).
 
 **Files:**
+
 - Modify: `plugins/hyperpress-event/src/Map.php` (replace `register()` and `render()` with `html()`; keep `parse()` and `decimal()`)
 - Modify: `plugins/hyperpress-event/src/Info.php` (`shortcode()`: print the map between the banner and the columns row)
 - Modify: `plugins/hyperpress-event/src/Plugin.php` (`boot()`: remove `Map::register();`)
@@ -110,6 +115,7 @@ The owner asked for the map after the "Event Info" banner instead of under the p
 - Test: `plugins/tests/integration/Event/MapTest.php`, `plugins/tests/integration/Event/InfoTest.php`
 
 **Interfaces:**
+
 - Produces: `Map::html( int $post_id ): string` (`''` when `RWMB_OSM_Field` is missing, the address is empty or whitespace, or the pin does not parse; otherwise the `<div class="hyperpress-map" ...>` markup exactly as `render()` printed it). `Map::parse()` unchanged.
 - Removes: `Map::register()`, `Map::render()`, the `hyperpress_after_banner` hook.
 - Consumes: `Info::shortcode` calls `Map::html( $post->ID )`.

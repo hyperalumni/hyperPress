@@ -35,10 +35,12 @@
 ### Task 1: `Link` handles mailto, tel and #anchor
 
 **Files:**
+
 - Modify: `plugins/hyperpress-utils/src/Link.php` (`is_internal()` at lines 17-26, `target()` at lines 34-42, and their docblocks)
 - Test: `plugins/tests/integration/Utils/LinkTest.php`
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: `Link::target( string $url ): string` now returns `_self` for `mailto:` / `tel:` URLs; `Link::is_internal( string $url ): bool` now returns true for URLs starting with `#`. Signatures unchanged.
 
@@ -62,6 +64,7 @@ git commit -m "feat(utils): keep mailto, tel and anchor links in the same tab" -
 ### Task 2: `[hyperpress_link]` shortcode and the utils dependency
 
 **Files:**
+
 - Create: `plugins/hyperpress-shortcode/src/Shortcodes/Anchor.php`
 - Create: `plugins/tests/integration/Shortcodes/AnchorShortcodeTest.php`
 - Modify: `plugins/hyperpress-shortcode/src/Plugin.php:14-24` (add `Shortcodes\Anchor::register();`)
@@ -69,6 +72,7 @@ git commit -m "feat(utils): keep mailto, tel and anchor links in the same tab" -
 - Modify: `plugins/tests/src/Support/Convention.php:66` (`'hyperpress-shortcode' => array( 'hyperpress-utils' )`, aligned like its neighbours)
 
 **Interfaces:**
+
 - Consumes: `HyperPress\Utils\Link::target( string ): string` and `Link::rel( string ): string` (Task 1 behavior for mailto/tel/#).
 - Produces: shortcode `hyperpress_link` with attributes `url` and `text`; `Anchor::register(): void` and `Anchor::render( $atts = array(), $content = '' ): string`, same shape as `Emphasis`.
 

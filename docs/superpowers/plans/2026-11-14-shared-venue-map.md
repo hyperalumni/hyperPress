@@ -35,11 +35,13 @@
 ### Task 1: The shared `VenueMap` class
 
 **Files:**
+
 - Create: `plugins/hyperpress-utils/src/VenueMap.php`
 - Test: `plugins/tests/integration/Utils/VenueMapTest.php` (create; the `Utils` test dir may need creating), plus `plugins/tests/unit/Utils/VenueMapTest.php` for the pure `parse`/`sanitize` tests if the unit bootstrap can load `HyperPress\Utils\*` (the builder checks; otherwise keep them in the integration test)
 - Modify: `plugins/AGENTS.md` (one bullet describing `VenueMap` and who uses it)
 
 **Interfaces:**
+
 - Produces (exact signatures): `VenueMap::parse( mixed $value ): ?array` (`array{lat:float,lng:float,zoom:int}|null`); `VenueMap::sanitize( mixed $value ): string`; `VenueMap::render( array $location, string $label, string $height = '300px', string $class = '', string $style = '' ): string`; `VenueMap::for_post( int $post_id, string $name_key, string $address_key, string $map_key, string $class = '', string $style = '' ): string`; `VenueMap::register_admin_fix( string $post_type ): void`; `VenueMap::enqueue_admin_fix( string $hook_suffix, string $post_type ): void`; constants `DEFAULT_ZOOM = 15`, `MAX_ZOOM = 19`.
 
 - [x] **Step 1: Write the failing tests** (`VenueMapTest`), derived from the existing tests `tests/integration/Competition/MapTest.php`, `tests/integration/Event/MapTest.php` and `tests/integration/Competition/AdminAssetsTest.php`:
@@ -62,11 +64,13 @@
 ### Task 2: Competition uses `VenueMap`
 
 **Files:**
+
 - Modify: `plugins/hyperpress-competition/src/Map.php` (keep `register()`/`render()`, drop `parse()` and `decimal()`), `src/MetaBoxes.php` (sanitize callback; delete `map_location`), `src/Plugin.php` (replace `AdminAssets::register();` with `\HyperPress\Utils\VenueMap::register_admin_fix( self::POST_TYPE );`)
 - Delete: `plugins/hyperpress-competition/src/AdminAssets.php`, `plugins/tests/integration/Competition/AdminAssetsTest.php`
 - Test: `plugins/tests/integration/Competition/MapTest.php`, `Competition/BootTest.php`, `plugins/tests/integration/CompetitionSettingsTest.php`
 
 **Interfaces:**
+
 - Consumes: `VenueMap::for_post`, `VenueMap::sanitize`, `VenueMap::register_admin_fix` from Task 1.
 - Produces: `Map::register(): void` and `Map::render(): void` keep their signatures and output.
 
@@ -83,11 +87,13 @@
 ### Task 3: Event uses `VenueMap`
 
 **Files:**
+
 - Modify: `plugins/hyperpress-event/src/Info.php` (call `VenueMap::for_post( $post->ID, Fields::VENUE_NAME, Fields::VENUE_ADDRESS, Fields::VENUE_MAP, 'alignfull', 'padding-top:0;margin-bottom:1.5rem;' )` where it currently calls `Map::html( $post->ID )`), `src/Fields.php` (sanitize callback; delete `map_location`), `src/Plugin.php` (replace `AdminAssets::register();` with `\HyperPress\Utils\VenueMap::register_admin_fix( self::POST_TYPE );`)
 - Delete: `plugins/hyperpress-event/src/Map.php`, `plugins/hyperpress-event/src/AdminAssets.php`
 - Test: `plugins/tests/integration/Event/MapTest.php` (delete; its cases now live in `VenueMapTest`), `Event/InfoTest.php`, `Event/FieldsTest.php`
 
 **Interfaces:**
+
 - Consumes: `VenueMap::for_post`, `VenueMap::sanitize`, `VenueMap::register_admin_fix`.
 
 - [x] **Step 1: Adjust the tests first.** Delete `Event/MapTest.php` after moving anything not yet covered by `VenueMapTest` (label fallback and the unusable-locations cases already are); in `InfoTest` keep `test_map_follows_the_banner_and_precedes_the_columns`, `test_no_map_without_a_pin` and `test_no_map_without_an_address` unchanged, and add `test_map_wrapper_is_full_width` asserting the exact opening tag `<div class="hyperpress-map alignfull" role="img" aria-label="Map of Big Arena" style="pointer-events:none;padding-top:0;margin-bottom:1.5rem;">`; in `FieldsTest` replace `test_map_location_keeps_only_lat_lng_zoom` with an assertion that the venue-map field's `sanitize_callback` is `array( VenueMap::class, 'sanitize' )`, and add `test_boot_registers_the_admin_fix` (`has_action( 'admin_enqueue_scripts' )` at priority 20 after `Plugin::boot()`). Run: new assertions fail until Step 2.
@@ -103,10 +109,12 @@
 ### Task 4: Contact uses `VenueMap`
 
 **Files:**
+
 - Modify: `plugins/hyperpress-contact/src/MapShortcode.php` (use `Settings::map()`, `VenueMap::render( $map, __( 'Map of our location', 'hyperpress' ), $height . 'px' )`; delete the private `location()` and `decimal()` and the `use RWMB_OSM_Field;`; keep the `class_exists( 'RWMB_OSM_Field' )` notice branch), `src/Settings.php` (`parse_map( string $value ): ?array` returns `\HyperPress\Utils\VenueMap::parse( $value )`; delete the now-unused `DEFAULT_ZOOM`/`MAX_ZOOM` constants if nothing else references them)
 - Test: `plugins/tests/integration/Contact/MapShortcodeTest.php`, and the unit test(s) of `Settings::parse_map` (find with `grep -rln parse_map plugins/tests`)
 
 **Interfaces:**
+
 - Consumes: `VenueMap::parse`, `VenueMap::render`.
 - Produces: `Settings::parse_map( string ): ?array` and `Settings::map(): ?array` keep their signatures; the zoom ceiling is now 19.
 

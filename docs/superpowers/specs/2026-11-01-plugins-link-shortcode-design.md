@@ -35,8 +35,8 @@ Editors write `[hyperpress_link url="…"]Text[/hyperpress_link]` and get a corr
 
 Shortcode `[hyperpress_link url="…"]text[/hyperpress_link]`:
 
-- Text: enclosed content if non-empty, else the `text` attribute. Enclosed content is run through `do_shortcode()` then `wp_kses_post()` (so editors can nest inline markup or shortcodes; `<a>` tags are stripped to avoid nested anchors, and block markup such as forms and iframes is dropped by kses); the `text` attribute is `esc_html()`-ed. *(Builder's call.)*
-- `href` is `esc_url()`-ed. If `url` is empty or `esc_url()` rejects it (e.g. `javascript:`), output the text only, with no link; if there is no text either, output nothing. If the text is empty and the href is valid, the URL is the link text. *(Builder's calls.)*
+- Text: enclosed content if non-empty, else the `text` attribute. Enclosed content is run through `do_shortcode()` then `wp_kses_post()` (so editors can nest inline markup or shortcodes; `<a>` tags are stripped to avoid nested anchors, and block markup such as forms and iframes is dropped by kses); the `text` attribute is `esc_html()`-ed. _(Builder's call.)_
+- `href` is `esc_url()`-ed. If `url` is empty or `esc_url()` rejects it (e.g. `javascript:`), output the text only, with no link; if there is no text either, output nothing. If the text is empty and the href is valid, the URL is the link text. _(Builder's calls.)_
 - `target = Link::target( $url )`, `rel = Link::rel( $target )`; the `rel` attribute is omitted when empty.
 - Output shape: `<a href="…" target="…" rel="…">text</a>`.
 
