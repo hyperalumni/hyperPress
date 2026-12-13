@@ -13,6 +13,17 @@
       "options": { "script": "typecheck" },
       "cache": true,
       "inputs": ["default", "^default"]
+    },
+    "lint-types": {
+      "executor": "@nx/oxlint:lint",
+      "options": { "args": ["--type-aware"] },
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/.oxlintrc.json",
+        { "externalDependencies": ["oxlint", "tsrs"] }
+      ]
     }
   }
 }

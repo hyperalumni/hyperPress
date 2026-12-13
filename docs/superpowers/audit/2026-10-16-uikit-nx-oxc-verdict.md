@@ -110,7 +110,7 @@ Owner verdict: Adopt with caveats (owner, 2026-10-16).
 
 ### Oxlint with `@nx/oxlint`
 
-Five cached `lint-js` targets run in 1.3 s cold and 0.8 s cached, with errors on `correctness` and `suspicious` for new code and warnings for the Foundation legacy code. A type-aware run found one real floating promise in `bin/serve.mjs`, now fixed, but the Nx executor cannot enable `--type-aware` as an option, so that check is not in the gate. The scope is JS and TS only.
+Five cached `lint-js` targets run in 1.3 s cold and 0.8 s cached, with errors on `correctness` and `suspicious` for new code and warnings for the Foundation legacy code. A type-aware run found one real floating promise in `bin/serve.mjs`, now fixed. That check was not in the gate at the time; since 2026-12-13 a cached `lint-types` target (executor `args: ["--type-aware"]`, tsrs backend) covers `libs/ui` and the uikit theme. The scope is JS and TS only.
 
 Recommendation: adopt with caveats
 

@@ -53,7 +53,9 @@ export async function collectFiles(themeDir) {
   const referenced = await referencedAssets(themeDir);
   const files = await walk(themeDir);
   const present = new Set(files);
-  const missing = [...referenced].filter((path) => !present.has(path)).toSorted();
+  const missing = [...referenced]
+    .filter((path) => !present.has(path))
+    .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   if (missing.length > 0) {
     throw new Error(
       `The Vite manifest references files missing from ${themeDir}: ${missing.join(', ')}`,

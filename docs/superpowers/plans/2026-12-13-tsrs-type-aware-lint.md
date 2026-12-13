@@ -1,5 +1,7 @@
 # tsrs type-aware lint Implementation Plan
 
+> **STATUS: ✅ COMPLETED** (2026-12-13). `lint-types` added to `@hyper/ui` and `@hyper/press-uikit` with tsrs 7.1.0-rc.4 replacing oxlint-tsgolint; gate (lint-js, lint-types, lint-css, test, typecheck: 15 tasks) and `pnpm fmt:check` pass. Commits: e75dc224 (swap) and the `lint-types` commit that follows it.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace `oxlint-tsgolint` with `tsrs` as Oxlint's type-aware backend and add a cached `lint-types` Nx target to the lint gate.
@@ -34,11 +36,13 @@
 ### Task 1: Swap oxlint-tsgolint for tsrs
 
 **Files:**
+
 - Modify: `pnpm-workspace.yaml` (catalog, `oxlint-tsgolint: 7.0.2009` at line 21; maybe a release-age exclude)
 - Modify: `package.json` (root devDependency `oxlint-tsgolint`)
 - Modify: `pnpm-lock.yaml` (via pnpm)
 
 **Interfaces:**
+
 - Produces: `tsrs` installed with `node_modules/.bin/tsrs-lint`; `oxlint-tsgolint` absent. Task 2 relies on `pnpm exec oxlint --type-aware` using tsrs.
 
 - [x] **Step 1: Record the tsgolint baseline.** Run `time pnpm exec oxlint --type-aware libs/ui themes/hyperpress-uikit` and note the wall time and the diagnostics (count and rules). Save both in the task notes for Step 6.
@@ -63,6 +67,7 @@ git commit -m "build(deps): replace oxlint-tsgolint with tsrs" -- pnpm-workspace
 ### Task 2: Add the `lint-types` target and wire it into the gate
 
 **Files:**
+
 - Modify: `libs/ui/project.json`
 - Modify: `themes/hyperpress-uikit/project.json`
 - Modify: `AGENTS.md` (lines 33 and 37: cached target list and the lint gate command)
@@ -71,14 +76,15 @@ git commit -m "build(deps): replace oxlint-tsgolint with tsrs" -- pnpm-workspace
 - Modify: `docs/superpowers/plans/2026-12-13-tsrs-type-aware-lint.md` (checkboxes, banner)
 
 **Interfaces:**
+
 - Consumes: Task 1's tsrs backend.
 - Produces: Nx target `lint-types` on `@hyper/ui` and `@hyper/press-uikit`.
 
-- [ ] **Step 1: Seed a failing case.** Create `themes/hyperpress-uikit/bin/seed-floating.mjs` containing `async function seed() {}\nseed();` (a floating promise).
+- [x] **Step 1: Seed a failing case.** Create `themes/hyperpress-uikit/bin/seed-floating.mjs` containing `async function seed() {}\nseed();` (a floating promise).
 
-- [ ] **Step 2: Run the missing target.** Run `pnpm exec nx lint-types @hyper/press-uikit`. Expected: FAIL with "Cannot find configuration for task".
+- [x] **Step 2: Run the missing target.** Run `pnpm exec nx lint-types @hyper/press-uikit`. Expected: FAIL with "Cannot find configuration for task".
 
-- [ ] **Step 3: Add `lint-types` to both `project.json` files.** Target shape for each project:
+- [x] **Step 3: Add `lint-types` to both `project.json` files.** Target shape for each project:
 
 ```json
 "lint-types": {
@@ -96,19 +102,19 @@ git commit -m "build(deps): replace oxlint-tsgolint with tsrs" -- pnpm-workspace
 
 Keep the default `lintFilePatterns` (project root). If the executor does not pass `--type-aware` through, fall back to `nx:run-commands` with `pnpm exec oxlint --type-aware <project root>` and the same `inputs`.
 
-- [ ] **Step 4: Verify it catches the seeded case.** Run `pnpm exec nx lint-types @hyper/press-uikit`. Expected: FAIL, reporting `typescript/no-floating-promises` in `bin/seed-floating.mjs`. If the rule does not fire, add `"typescript/no-floating-promises": "error"` to `.oxlintrc.json` `rules` and rerun.
+- [x] **Step 4: Verify it catches the seeded case.** Run `pnpm exec nx lint-types @hyper/press-uikit`. Expected: FAIL, reporting `typescript/no-floating-promises` in `bin/seed-floating.mjs`. If the rule does not fire, add `"typescript/no-floating-promises": "error"` to `.oxlintrc.json` `rules` and rerun.
 
-- [ ] **Step 5: Remove the seed and run the clean gate.** Delete `themes/hyperpress-uikit/bin/seed-floating.mjs`. Run `pnpm exec nx run-many -t lint-types`. Expected: exit 0. Fix real findings in the code; do not weaken a rule. Files outside tsconfig (`libs/ui/vitest.config.ts`, `themes/hyperpress-uikit/tests/`) must not error.
+- [x] **Step 5: Remove the seed and run the clean gate.** Delete `themes/hyperpress-uikit/bin/seed-floating.mjs`. Run `pnpm exec nx run-many -t lint-types`. Expected: exit 0. Fix real findings in the code; do not weaken a rule. Files outside tsconfig (`libs/ui/vitest.config.ts`, `themes/hyperpress-uikit/tests/`) must not error.
 
-- [ ] **Step 6: Verify caching and invalidation.** Run the same command again: expected "existing outputs match the cache". Then append a comment line to `libs/ui/src/index.ts`, run `pnpm exec nx run-many -t lint-types`: expected both projects rerun (the theme depends on `@hyper/ui` through `^default`). Revert the comment and rerun to confirm a clean pass.
+- [x] **Step 6: Verify caching and invalidation.** Run the same command again: expected "existing outputs match the cache". Then append a comment line to `libs/ui/src/index.ts`, run `pnpm exec nx run-many -t lint-types`: expected both projects rerun (the theme depends on `@hyper/ui` through `^default`). Revert the comment and rerun to confirm a clean pass.
 
-- [ ] **Step 7: Update `AGENTS.md`.** Add `lint-types` to the cached target list (line 33) and to the lint target list (line 37): "`lint-types` (type-aware Oxlint through tsrs on `libs/ui` and the uikit theme)". Change the gate command to `nx run-many -t lint-js lint-css lint-php lint lint-types`.
+- [x] **Step 7: Update `AGENTS.md`.** Add `lint-types` to the cached target list (line 33) and to the lint target list (line 37): "`lint-types` (type-aware Oxlint through tsrs on `libs/ui` and the uikit theme)". Change the gate command to `nx run-many -t lint-js lint-css lint-php lint lint-types`.
 
-- [ ] **Step 8: Update the earlier docs.** In the uikit stages 5-7 plan (lines 97, 200, 405) and the verdict (line 113), replace the statements that type-aware is out of the gate with a note that `lint-types` now covers it (see this plan). Add an "Outcome / execution notes" entry to the stages plan.
+- [x] **Step 8: Update the earlier docs.** In the uikit stages 5-7 plan (lines 97, 200, 405) and the verdict (line 113), replace the statements that type-aware is out of the gate with a note that `lint-types` now covers it (see this plan). Add an "Outcome / execution notes" entry to the stages plan.
 
-- [ ] **Step 9: Run the full gate and format check.** Run `pnpm exec nx run-many -t lint-js lint-css lint-types` and `pnpm fmt:check`. Expected: both exit 0 (`lint-php` and `lint` need Docker and are unaffected).
+- [x] **Step 9: Run the full gate and format check.** Run `pnpm exec nx run-many -t lint-js lint-css lint-types` and `pnpm fmt:check`. Expected: both exit 0 (`lint-php` and `lint` need Docker and are unaffected).
 
-- [ ] **Step 10: Tick the boxes, add the banner, commit.** Tick all boxes in this plan, add the `STATUS: COMPLETED` banner with the date and commit range, then:
+- [x] **Step 10: Tick the boxes, add the banner, commit.** Tick all boxes in this plan, add the `STATUS: COMPLETED` banner with the date and commit range, then:
 
 ```bash
 git add libs/ui/project.json themes/hyperpress-uikit/project.json AGENTS.md docs/superpowers/plans/2026-10-16-uikit-stages-5-7-plugin-lint-package.md docs/superpowers/audit/2026-10-16-uikit-nx-oxc-verdict.md docs/superpowers/plans/2026-12-13-tsrs-type-aware-lint.md
@@ -116,6 +122,12 @@ git commit -m "feat(lint): add type-aware lint-types target" -- libs/ui/project.
 ```
 
 (Add any source files fixed in Step 5 and `.oxlintrc.json` if changed to both lists.)
+
+## Outcome / execution notes
+
+- `tsrs` 7.1.0-rc.4 installed under `minimumReleaseAgeStrict` with no exclude entry; owner approved the release candidate.
+- Baseline (tsgolint) and tsrs reported the same single finding, `typescript/require-array-sort-compare` at `themes/hyperpress-uikit/bin/package.mjs:56`, which would have failed the new gate. Fixed with an explicit code-unit comparator, so the sort order and the zip bytes are unchanged (`nx test @hyper/press-uikit` passes). `oxlint --type-aware` took 0.225 s with tsrs against 0.334 s with tsgolint on the two projects.
+- The seeded floating promise in `bin/seed-floating.mjs` was reported as `typescript/no-floating-promises`, so `.oxlintrc.json` needed no change. A change to `libs/ui/src/index.ts` reran `lint-types` for both projects; reverting it restored 2/2 cache hits.
 
 ## Known follow-ups
 
