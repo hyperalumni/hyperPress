@@ -78,7 +78,6 @@ supportedArchitectures:
 preferOffline: false
 preferFrozenLockfile: false
 sideEffectsCache: true
-dedupePeerDependents: true
 dedupePeers: true
 minimumReleaseAgeStrict: true
 allowBuilds:
