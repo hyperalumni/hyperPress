@@ -22,7 +22,7 @@
         "default",
         "^default",
         "{workspaceRoot}/.oxlintrc.json",
-        { "externalDependencies": ["oxlint", "tsrs"] }
+        "{workspaceRoot}/pnpm-lock.yaml"
       ]
     }
   }

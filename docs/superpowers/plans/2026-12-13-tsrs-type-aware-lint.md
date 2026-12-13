@@ -95,7 +95,7 @@ git commit -m "build(deps): replace oxlint-tsgolint with tsrs" -- pnpm-workspace
     "default",
     "^default",
     "{workspaceRoot}/.oxlintrc.json",
-    { "externalDependencies": ["oxlint", "tsrs"] }
+    "{workspaceRoot}/pnpm-lock.yaml"
   ]
 }
 ```
@@ -128,6 +128,9 @@ git commit -m "feat(lint): add type-aware lint-types target" -- libs/ui/project.
 - `tsrs` 7.1.0-rc.4 installed under `minimumReleaseAgeStrict` with no exclude entry; owner approved the release candidate.
 - Baseline (tsgolint) and tsrs reported the same single finding, `typescript/require-array-sort-compare` at `themes/hyperpress-uikit/bin/package.mjs:56`, which would have failed the new gate. Fixed with an explicit code-unit comparator, so the sort order and the zip bytes are unchanged (`nx test @hyper/press-uikit` passes). `oxlint --type-aware` took 0.225 s with tsrs against 0.334 s with tsgolint on the two projects.
 - The seeded floating promise in `bin/seed-floating.mjs` was reported as `typescript/no-floating-promises`, so `.oxlintrc.json` needed no change. A change to `libs/ui/src/index.ts` reran `lint-types` for both projects; reverting it restored 2/2 cache hits.
+
+- Final-review fix: the first version listed `externalDependencies: ["oxlint", "tsrs"]`, which limits npm hashing to those two packages, so a bump of a package whose `.d.ts` files the type-aware rules read (`vite`, `uikit`, `vitest`) could leave a stale cached pass. RED: appending a newline to `pnpm-lock.yaml` left `lint-types` at 2/2 cache hits. Fix: `{workspaceRoot}/pnpm-lock.yaml` replaces `externalDependencies` in both targets. GREEN: the same change now gives 0/2 hits, and reverting it restores 2/2.
+- Corrections to the notes above: the `package.mjs` comparator keeps the code-unit order of the sorted `missing` list, which only feeds an error message and not the zip bytes. The commits are e75dc224 (swap), 7ee53ea1 (`lint-types`) and the final-review fix that follows.
 
 ## Known follow-ups
 
