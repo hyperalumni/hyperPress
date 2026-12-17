@@ -24,7 +24,7 @@ catalog:
   tsrs: 7.1.0-rc.4
   typescript: 7.0.2
   uikit: 3.25.33
-  vite: 8.4.2
+  vite: 8.4.4
   vitest: *vitestVersion
 
 catalogs:
