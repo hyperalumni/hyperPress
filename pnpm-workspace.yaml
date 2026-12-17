@@ -62,7 +62,7 @@ catalogs:
     js-yaml: 5.6.0
     motion-ui: 2.0.8
     panini: 1.7.2
-    rimraf: 6.1.4
+    rimraf: 6.1.5
     sass-embedded: *sassVersion
     style-sherpa: 1.0.2
     vinyl-named: 1.1.0
