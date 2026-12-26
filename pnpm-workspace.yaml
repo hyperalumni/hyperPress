@@ -6,7 +6,7 @@ packages:
 
 catalog:
   # Nx family — all @nx/* plugins must match the nx core version
-  '@nx/oxlint': &nxVersion 24.1.1
+  '@nx/oxlint': &nxVersion 24.2.1
   '@nx/vite': *nxVersion
   '@nx/workspace': *nxVersion
   '@types/uikit': 3.23.5
@@ -15,7 +15,7 @@ catalog:
   '@vitest/ui': *vitestVersion
   fflate: 0.8.4
   happy-dom: 21.0.4
-  nx: *nxVersion
+  nx: 24.2.1
   oxfmt: 0.84.0
   oxlint: 1.99.0
   sass: &sassVersion 1.109.0
