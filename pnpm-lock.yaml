@@ -345,8 +345,8 @@ catalogs:
       specifier: 1.1.0
       version: 1.1.0
     webpack:
-      specifier: 5.114.4
-      version: 5.114.4
+      specifier: 5.114.5
+      version: 5.114.5
     webpack-stream:
       specifier: 7.0.0
       version: 7.0.0
@@ -452,7 +452,7 @@ importers:
         version: 4.1.3
       babel-loader:
         specifier: catalog:foundation
-        version: 10.1.1(@babel/core@8.1.9)(webpack@5.114.4)
+        version: 10.1.1(@babel/core@8.1.9)(webpack@5.114.5)
       browser-sync:
         specifier: catalog:foundation
         version: 3.0.4(debug@4.4.3)(supports-color@8.1.1)
@@ -542,10 +542,10 @@ importers:
         version: 1.1.0
       webpack:
         specifier: catalog:foundation
-        version: 5.114.4(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
+        version: 5.114.5(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
       webpack-stream:
         specifier: catalog:foundation
-        version: 7.0.0(webpack@5.114.4)
+        version: 7.0.0(webpack@5.114.5)
       yargs:
         specifier: catalog:foundation
         version: 18.2.1
@@ -5061,8 +5061,8 @@ packages:
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
-  minimizer-webpack-plugin@5.16.2:
-    resolution: {integrity: sha512-qmfj7mgZ5d70MBx5pzX9kFuOo2CKJl5Vsg+deZsVWtnAhNcxCEjhfVIDJlyNotDOcxFVdgaHjhAvjDG1/TuHSQ==}
+  minimizer-webpack-plugin@5.16.3:
+    resolution: {integrity: sha512-zNLr2mFgEdxh82a73iYXiTWcEPAJwUwDxcwVIjOchnVeqmD+MGaLTrdNfVAZp3+I5j0GGFMV0kGcZ5T5W3kk8A==}
     engines: {node: '>= 10.13.0'}
     peerDependencies:
       '@minify-html/node': '*'
@@ -5947,8 +5947,8 @@ packages:
     resolution: {integrity: sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q==}
     engines: {node: '>=11.0.0'}
 
-  schema-utils@4.8.7:
-    resolution: {integrity: sha512-TL0+BLZQMYoG5cSl7jn7SnQKYXMZPrffVBvvQHI47awo/mYo708xdEepGvK6LZ+Y1in9lo7EfcrO7R//OQifZQ==}
+  schema-utils@4.8.8:
+    resolution: {integrity: sha512-wwFYd8/1KlKvV3MV5zGIr0EjWXyex+2OMrtQSDmhtQDLOYeTpW03esDLL5gYpkSeu8umKhz/0yn5XeO5LHV60g==}
     engines: {node: '>= 10.13.0'}
     hasBin: true
     peerDependencies:
@@ -6769,8 +6769,8 @@ packages:
     peerDependencies:
       webpack: ^5.21.2
 
-  webpack@5.114.4:
-    resolution: {integrity: sha512-GxrIRtYblZdYnP29h0N/WMG10+2E4vqrsEJV60VPKFitXF4xfUlFF4I9KZviOe1YzNHrIME4Q2N8tIfcCAWw4g==}
+  webpack@5.114.5:
+    resolution: {integrity: sha512-F9lDJQ86MTByGPG4GBbv1h+beOVnSJ3JNNc34RJ8qviAzV9XHAqOa8UlsFIeZ/k6Og3cGDpmAa2YbHfCKUQe+w==}
     engines: {node: '>=10.13.0'}
     hasBin: true
     peerDependencies:
@@ -9281,12 +9281,12 @@ snapshots:
 
   b4a@1.8.1: {}
 
-  babel-loader@10.1.1(@babel/core@8.1.9)(webpack@5.114.4):
+  babel-loader@10.1.1(@babel/core@8.1.9)(webpack@5.114.5):
     dependencies:
       '@babel/core': 8.1.9
       find-up: 5.0.0
     optionalDependencies:
-      webpack: 5.114.4(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
+      webpack: 5.114.5(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
 
   babel-plugin-const-enum@1.2.0(@babel/core@7.29.7)(supports-color@8.1.1):
     dependencies:
@@ -11664,12 +11664,12 @@ snapshots:
 
   minimist@1.2.8: {}
 
-  minimizer-webpack-plugin@5.16.2(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)(webpack@5.114.4):
+  minimizer-webpack-plugin@5.16.3(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)(webpack@5.114.5):
     dependencies:
       jest-worker: 27.5.1
-      schema-utils: 4.8.7(webpack@5.114.4)
+      schema-utils: 4.8.8(webpack@5.114.5)
       terser: 5.51.2
-      webpack: 5.114.4(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
+      webpack: 5.114.5(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
     optionalDependencies:
       clean-css: 4.2.3
       csso: 5.0.5
@@ -12530,14 +12530,14 @@ snapshots:
 
   sax@1.6.1: {}
 
-  schema-utils@4.8.7(webpack@5.114.4):
+  schema-utils@4.8.8(webpack@5.114.5):
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
       ajv-formats: 3.0.1
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
-      webpack: 5.114.4(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
+      webpack: 5.114.5(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
 
   seek-bzip@1.0.6:
     dependencies:
@@ -13424,7 +13424,7 @@ snapshots:
 
   webpack-sources@3.8.1: {}
 
-  webpack-stream@7.0.0(webpack@5.114.4):
+  webpack-stream@7.0.0(webpack@5.114.5):
     dependencies:
       fancy-log: 1.3.3
       lodash.clone: 4.5.0
@@ -13434,9 +13434,9 @@ snapshots:
       supports-color: 8.1.1
       through: 2.3.8
       vinyl: 2.2.1
-      webpack: 5.114.4(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
+      webpack: 5.114.5(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)
 
-  webpack@5.114.4(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3):
+  webpack@5.114.5(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3):
     dependencies:
       '@types/estree': 1.0.9
       '@types/json-schema': 7.0.15
@@ -13449,8 +13449,8 @@ snapshots:
       events: 3.3.0
       graceful-fs: 4.2.11
       mime-db: 1.54.0
-      minimizer-webpack-plugin: 5.16.2(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)(webpack@5.114.4)
-      schema-utils: 4.8.7(webpack@5.114.4)
+      minimizer-webpack-plugin: 5.16.3(clean-css@4.2.3)(csso@5.0.5)(imagemin@9.0.1)(lightningcss@1.33.0)(postcss@8.5.35)(svgo@4.1.0)(uglify-js@3.19.3)(webpack@5.114.5)
+      schema-utils: 4.8.8(webpack@5.114.5)
       tapable: 2.3.6
       watchpack: 2.6.4
       webpack-sources: 3.8.1
